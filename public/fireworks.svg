@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Developer Fireworks</title>
+  <defs>
+    <radialGradient id="sky" cx=".5" cy=".45" r=".65">
+      <stop stop-color="#63306b"/>
+      <stop offset=".67" stop-color="#151335"/>
+      <stop offset="1" stop-color="#060a20"/>
+    </radialGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fff7a6"/>
+      <stop offset="1" stop-color="#ffab18"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#sky)"/>
+  <g fill="none" stroke-linecap="round">
+    <path stroke="#ffbd36" stroke-width="5.5" d="M32 7v6M7 30h7m36 0h7M32 49v8"/>
+    <path stroke="#ff6852" stroke-width="6" d="M13 11l8 8m22 22 8 8M13 49l8-8m22-22 8-8"/>
+  </g>
+  <path fill="url(#gold)" d="M32 15q3.6 12.3 15 15-11.4 2.7-15 16-3.6-13.3-15-16 11.4-2.7 15-15Z"/>
+  <g fill="#65f5ff">
+    <circle cx="11" cy="21" r="2.5"/>
+    <circle cx="53" cy="21" r="2.5"/>
+    <circle cx="22" cy="53" r="2.5"/>
+    <circle cx="42" cy="53" r="2.5"/>
+  </g>
+</svg>
