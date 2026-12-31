@@ -1,20 +1,35 @@
 import { state } from './config/fireworks'
-import { beginStreet, drop, fountainSeconds, pops, streetDuration, streetTime } from './config/street'
+import {
+  beginStreet,
+  launches,
+  drop,
+  fountainSeconds,
+  pops,
+  streetDuration,
+  streetTime,
+} from './config/street'
 
 let recording: AudioBuffer | undefined
-let loading = false
+let loading: Promise<void> | undefined
+let generation = 0
 function prepareClip(ctx: AudioContext) {
-  if (recording || loading) return
-  loading = true
-  fetch('/paputok.m4a')
-    .then((r) => r.arrayBuffer())
-    .then((bytes) => ctx.decodeAudioData(bytes))
-    .then((buffer) => {
-      recording = buffer
+  if (recording) return
+  if (!loading)
+    loading = (async () => {
+      for (const path of ['/paputok.m4a', '/paputok-fallback.mp3']) {
+        try {
+          const response = await fetch(path, { signal: AbortSignal.timeout?.(12000) })
+          if (!response.ok) continue
+          recording = await ctx.decodeAudioData(await response.arrayBuffer())
+          return
+        } catch {
+          /* Retry with the full MP3 on devices without AAC decoding. */
+        }
+      }
+    })().finally(() => {
+      loading = undefined
     })
-    .catch(() => {
-      loading = false
-    }) // Live effects still work offline.
+  return loading
 }
 
 let recordingEnd = 0
@@ -28,8 +43,11 @@ export function greetingWord() {
   for (let i = onsets.length - 1; i >= 0; i--) if (t >= onsets[i]) return i
   return -1
 }
-function playRecording(volume: number) {
-  if (!audio || !recording) return
+async function playRecording(volume: number) {
+  if (!audio) return
+  const show = generation
+  if (!recording) await prepareClip(audio)
+  if (show !== generation || !recording) return
   const src = audio.createBufferSource()
   const level = audio.createGain()
   src.buffer = recording
@@ -52,6 +70,10 @@ function schedule(source: AudioScheduledSourceNode, start: number, duration?: nu
   if (duration !== undefined) source.stop(start + duration + 0.01)
 }
 export function stopEffects() {
+  generation++
+  clearTimeout(timer)
+  timer = undefined
+  pending.length = 0
   if (state.sideStart >= 0) {
     state.sideStart = -100
     syncBeat()
@@ -64,8 +86,8 @@ let paused = false
 export function pauseAudio(value: boolean) {
   paused = value
   if (!audio) return
-  if (value) audio.suspend()
-  else audio.resume()
+  if (value || document.hidden) void audio.suspend().catch(() => {})
+  else resumeAudio()
 }
 let audio: AudioContext | undefined,
   master: GainNode,
@@ -79,27 +101,30 @@ let musicBuffer: AudioBuffer | undefined
 let loadingMusic = false
 let loop: { source: AudioBufferSourceNode; level: GainNode } | undefined
 const homeLevel = 0.72
-let dance: AudioBuffer | undefined
+const tracks = ['/street-parade.mp3', '/star-chase.mp3']
+const beats = new Map<string, AudioBuffer>()
+const loadingBeats = new Set<string>()
 let beat: AudioBufferSourceNode | undefined
-let loadingBeat = false
-function loadBeat(ctx: AudioContext) {
-  if (dance || loadingBeat) return
-  loadingBeat = true
-  fetch('/street-parade.mp3')
+function loadBeat(ctx: AudioContext, index = 0) {
+  const path = tracks[index]
+  if (beats.has(path) || loadingBeats.has(path)) return
+  loadingBeats.add(path)
+  fetch(path)
     .then((r) => r.arrayBuffer())
     .then((data) => ctx.decodeAudioData(data))
     .then((buffer) => {
-      dance = buffer
+      beats.set(path, buffer)
       syncBeat()
     })
     .catch(() => {
-      loadingBeat = false
+      loadingBeats.delete(path)
     })
 }
 function syncBeat() {
   const ctx = audio
   if (!ctx) return
   const t = streetTime()
+  const dance = beats.get(tracks[state.side === 2 ? 1 : 0])
   const active = onStreet && musicEnabled && !muted && !document.hidden && t < streetDuration
   if (!active && beat) {
     beat.stop()
@@ -115,7 +140,7 @@ function syncBeat() {
   if (!active || !dance || beat || t >= dance.duration) return
   const src = ctx.createBufferSource()
   const gain = ctx.createGain()
-  gain.gain.value = 0.97
+  gain.gain.value = state.side === 2 ? 1.34 : 0.97
   src.buffer = dance
   src.connect(gain).connect(master)
   src.onended = () => {
@@ -172,12 +197,26 @@ function syncMusic() {
   source.start()
   loop = { source, level }
   loadBeat(ctx)
+  loadBeat(ctx, 1)
   if (streetTime() < streetDuration) syncBeat()
 }
 export function setStreetMusic(home: boolean, enabled: boolean) {
   onStreet = home
   musicEnabled = enabled
   syncMusic()
+}
+// Keep a short scheduling window so a belt doesn't allocate hundreds of live
+// Web Audio nodes at once. The audio clock also stops while the page is hidden.
+const pending: { at: number; run: (delay: number) => void }[] = []
+let timer: number | undefined
+function pump() {
+  if (!audio) return
+  const now = audio.currentTime
+  while (pending.length && pending[0].at <= now + 0.45) {
+    const next = pending.shift()!
+    if (next.at >= now - 0.12) next.run(Math.max(0, next.at - now))
+  }
+  timer = pending.length ? window.setTimeout(pump, 100) : undefined
 }
 function sound(
   hz: number,
@@ -188,6 +227,16 @@ function sound(
   delay = 0,
 ) {
   if (!audio || muted) return
+  if (delay > 0.46) {
+    const at = audio.currentTime + delay
+    const i = pending.findIndex((entry) => entry.at > at)
+    pending.splice(i < 0 ? pending.length : i, 0, {
+      at,
+      run: (d) => sound(hz, end, time, gain, type, d),
+    })
+    if (timer === undefined) timer = window.setTimeout(pump, 100)
+    return
+  }
   const start = audio.currentTime + delay
   const amp = audio.createGain(),
     source = type === 'noise' ? audio.createBufferSource() : audio.createOscillator()
@@ -212,19 +261,31 @@ function sound(
   amp.connect(master)
   schedule(source, start, time)
 }
+function resumeAudio() {
+  if (audio && !paused && !document.hidden && audio.state !== 'running' && audio.state !== 'closed')
+    void audio.resume().catch(() => {})
+}
 export function startHomeAudio() {
   unlock(muted, false)
-  // Some browsers suspend Web Audio until a user gesture. Never queue sky
-  // bursts while suspended, or they will all play on the first interaction.
-  function resume() {
-    if (audio && !paused && audio.state !== 'running') {
-      void audio.resume().catch(() => {})
-    }
+  const recover = () => {
+    if (document.hidden) void audio?.suspend().catch(() => {})
+    else resumeAudio()
+    syncMusic()
   }
-  const gestures = ['pointerdown', 'pointerup', 'click', 'keydown']
-  for (const event of gestures) window.addEventListener(event, resume, true)
+  const changed = () => {
+    if (audio?.state !== 'running') resumeAudio()
+    syncMusic()
+  }
+  const gestures = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']
+  for (const event of gestures) window.addEventListener(event, resumeAudio, true)
+  document.addEventListener('visibilitychange', recover)
+  window.addEventListener('pageshow', recover)
+  audio?.addEventListener('statechange', changed)
   return () => {
-    for (const event of gestures) window.removeEventListener(event, resume, true)
+    for (const event of gestures) window.removeEventListener(event, resumeAudio, true)
+    document.removeEventListener('visibilitychange', recover)
+    window.removeEventListener('pageshow', recover)
+    audio?.removeEventListener('statechange', changed)
   }
 }
 export function unlock(mute = muted, click = true) {
@@ -236,8 +297,6 @@ export function unlock(mute = muted, click = true) {
     compressor.threshold.value = -11
     compressor.ratio.value = 6
     master.connect(compressor).connect(audio.destination)
-    document.addEventListener('visibilitychange', syncMusic)
-    audio.addEventListener('statechange', syncMusic)
     noise = audio.createBuffer(1, audio.sampleRate * 3, audio.sampleRate)
     const d = noise.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
@@ -248,8 +307,8 @@ export function unlock(mute = muted, click = true) {
       if (Math.random() > 0.5) sound(230, 56, 1.75, 0.16, 'noise', 1.2)
     }, 3100)
   }
-  if (!paused && audio.state !== 'running') void audio.resume().catch(() => {})
-  if (click) prepareClip(audio)
+  resumeAudio()
+  void prepareClip(audio)
   master.gain.value = muted ? 0 : 0.65
   syncMusic()
   if (click) sound(810, 468, 0.117, 0.097, 'triangle')
@@ -315,7 +374,7 @@ export function playSide(side: number) {
   if (!audio) return
   state.side = side
   beginStreet(audio)
-  loadBeat(audio)
+  loadBeat(audio, side === 2 ? 1 : 0)
   syncBeat()
   for (const delay of [2, 4, 6, 8, 10, 12, 14]) {
     sound(3200, 110, 0.64, 0.34, 'noise', delay)
@@ -327,6 +386,19 @@ export function playSide(side: number) {
   sound(920, 46, 2.42, 1.03, 'noise', drop + 0.045)
   sound(540, 65, 1.89, 0.55, 'noise', drop + 0.38)
   for (let i = 0; i < 21; i++) sound(6200, 1200, 0.16, 0.14, 'noise', drop + 0.16 + i * 0.062)
+  if (side === 2) {
+    fuse(0.52)
+    for (const [i, { start: time, impact }] of launches.entries()) {
+      whistle(time, 0.76 + i * 0.095)
+      sound(1750, 290, 1.35, 0.36, 'noise', time)
+      sound(184, 51, 0.41, 0.42, 'sine', time)
+      if (i === 4) whistle(time + 0.08, 1.36)
+      sound(6500, 135, 0.52, 0.83, 'noise', impact)
+      sound(110, 37, 1.25, 0.52, 'sine', impact)
+      for (let j = 0; j < 13; j++) sound(8200, 1500, 0.19, 0.135, 'noise', impact + 0.12 + j * 0.072)
+    }
+    return
+  }
   if (side === 1) {
     fuse(fountainSeconds)
     whistle(0.21, 0.72)

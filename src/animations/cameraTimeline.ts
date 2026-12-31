@@ -33,11 +33,11 @@ export const flightPath = new T.CatmullRomCurve3([
   endPoint,
 ])
 export function updateCamera(cam: T.PerspectiveCamera, aspect: number, dt: number) {
-  const { y, step, s, h } = layout(aspect)
+  const { y, step, s, h, narrow } = layout(aspect)
   const { hover, selected, t, reduced } = state
   const f = selected >= 0 ? selected : hover,
     x = f < 0 || f === 3 ? 0 : (f - 1) * step
-  const k = selected >= 0 ? 0.065 : hover >= 0 ? 0.021 : 0
+  const k = (selected >= 0 ? 0.065 : hover >= 0 ? 0.021 : 0) * (narrow ? 0.38 : 1)
   const a = 1 - Math.exp(-dt * 6)
   state.focus = mix(state.focus, k, a)
   state.chosen = mix(state.chosen, x * k * 1.52, a)

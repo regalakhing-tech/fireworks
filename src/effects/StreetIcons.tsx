@@ -4,16 +4,17 @@ import * as T from 'three'
 import { ease, state } from '../config/fireworks'
 import { botPrint, paint } from '../components/materials'
 import { coneX, tip } from '../components/StreetModels'
+import { StreetKwitis } from './Kwitis'
 import StreetStage from './StreetStage'
 import { pops, streetTime, streetDuration } from '../config/street'
 
-const colors = ['#ff9253', '#ffae6c', '#a6ceff', '#3ff1c0', '#60baff', '#ffe195']
+const colors = ['#ff9253', '#ffae6c', '#a6ceff', '#3ff1c0', '#60baff', '#ffe195', '#85cbff', '#ffaf60']
 function medallion(i: number, image?: HTMLImageElement) {
   return paint(192, 192, (c) => {
     c.translate(96, 96)
     c.shadowColor = colors[i]
     c.shadowBlur = 16
-    c.fillStyle = i === 3 ? '#02775b' : '#10142a'
+    c.fillStyle = i >= 6 ? '#f4f8ff' : i === 3 ? '#02775b' : '#10142a'
     c.strokeStyle = colors[i]
     c.lineWidth = 6
     c.beginPath()
@@ -35,12 +36,15 @@ export default function StreetIcons() {
   const scene = useThree((s) => s.scene)
   const logos = useLoader(
     T.ImageLoader,
-    ['claude-color', 'codex-color', 'openai', 'vscode'].map((s) => '/logos/' + s + '.svg'),
+    ['claude-color', 'codex-color', 'openai', 'vscode', 'gemini-color', 'antigravity-color'].map(
+      (s) => '/logos/' + s + '.svg',
+    ),
   )
-  const [claude, codex, chat, code] = logos
+  const [claude, codex, chat, code, gemini, anti] = logos
   const badges = useMemo(
-    () => colors.map((_, i) => medallion(i, [claude, codex, chat, code][i - 1])),
-    [claude, codex, chat, code],
+    () =>
+      colors.map((_, i) => medallion(i, [claude, codex, chat, code, undefined, gemini, anti][i - 1])),
+    [claude, codex, chat, code, gemini, anti],
   )
   useEffect(() => () => badges.forEach((t) => t.dispose()), [badges])
   const stream = useRef<T.Group>(null!),
@@ -51,7 +55,7 @@ export default function StreetIcons() {
     const strip = state.side === 0
     const small = size.width < size.height
     belt.current.visible = !strip || t < pops[19].time || t > 19.81
-    stream.current.visible = t < streetDuration
+    stream.current.visible = state.side !== 2 && t < streetDuration
     if (!stream.current.visible) return
     stream.current.children.forEach((child, i) => {
       const source = pops[Math.min(i * 4 + 1, pops.length - 1)]
@@ -79,6 +83,7 @@ export default function StreetIcons() {
   return (
     <>
       {createPortal(<StreetStage badges={badges} />, scene)}
+      <StreetKwitis badge={badges[7]} />
       <sprite ref={belt} position={[-0.18, 0.064, 0.142]} scale={0.176}>
         <spriteMaterial map={badges[0]} transparent depthWrite={false} />
       </sprite>

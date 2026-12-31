@@ -2,6 +2,10 @@ import { state } from './fireworks'
 
 export const streetDuration = 20
 export const drop = 16
+export const launches = [0.5, 4.5, 8.5, 12.5, 15].map((start) => ({
+  start,
+  impact: Math.min(start + 1.5, drop),
+}))
 export const fountainSeconds = 18.7
 let clock: AudioContext | undefined
 export function beginStreet(ctx: AudioContext) {

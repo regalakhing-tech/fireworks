@@ -64,8 +64,8 @@ export function layout(aspect: number) {
     s,
     step,
     y: h * (narrow ? 0.147 : 0.288),
-    boyX: narrow ? -w * 0.092 : -Math.min(w * 0.36, 4.85),
-    boyZ: narrow ? 6.83 : 0.45,
+    boyX: narrow ? -w * 0.152 : -Math.min(w * 0.36, 4.85),
+    boyZ: narrow ? 6.1 : 0.45,
     boySize: narrow ? Math.min(0.17, w / 23) : s,
   }
 }

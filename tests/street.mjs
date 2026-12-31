@@ -46,12 +46,13 @@ try {
   })
   await page.goto(url || server.resolvedUrls.local[0], { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('.tracker', { timeout: 90000 })
-  for (const [i, name] of ['Fountain by Tibo', 'Sinturon ni Dario'].entries()) {
-    if (i) await page.setViewportSize({ width: 960, height: 540 })
+  await page.screenshot({ path: 'artifacts/kwitis-home.jpg' })
+  for (const [i, name] of ['Kwitis ni Sundar', 'Fountain by Tibo', 'Sinturon ni Dario'].entries()) {
+    if (i === 2) await page.setViewportSize({ width: 960, height: 540 })
     await page.getByRole('button', { name, exact: true }).click()
     await page.waitForFunction((n) => window.beats.length === n, i + 1, { timeout: 14000 })
     console.log(name, 'beat started')
-    for (const t of [1, 4.85, 9, 16.94, 20.5]) {
+    for (const t of [1, 2.85, 4.85, 9, 16.94, 20.5]) {
       await page.waitForFunction((t) => window.elapsed() >= t, t, { timeout: 20000 })
       await page.screenshot({ path: 'artifacts/street-' + i + '-' + t + '.jpg', quality: 93 })
     }

@@ -321,9 +321,9 @@ export function Bot() {
     const step = Math.sin(t * 0.585),
       sc = narrow ? Math.min(0.32, w * 0.064) : Math.min(0.77, w * 0.063)
     root.current.position.set(
-      narrow ? w * 0.093 + step * 0.112 : Math.min(w * 0.34, 4.56) + step * 0.262,
+      narrow ? w * 0.135 + step * 0.112 : Math.min(w * 0.34, 4.56) + step * 0.262,
       0.012,
-      narrow ? 6.69 : 0.51 + Math.sin(0.87 * t) * 0.24,
+      narrow ? 6.08 : 0.51 + Math.sin(0.87 * t) * 0.24,
     )
     root.current.rotation.y = -0.41 + 0.35 * Math.cos(0.585 * t)
     root.current.scale.setScalar(sc)

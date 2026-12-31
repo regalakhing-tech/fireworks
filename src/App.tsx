@@ -14,11 +14,12 @@ import {
   Music2,
   Music4,
 } from 'lucide-react'
-import { state, rockets } from './config/fireworks'
+import { state } from './config/fireworks'
 import { play } from './animations/masterTimeline'
 import { unlock, pauseAudio, stopEffects, playSide, setStreetMusic, startHomeAudio } from './audio'
 import Experience from './components/Experience'
 import Subtitles from './components/Subtitles'
+const labels = ['BBM', 'Klod Cod', 'Dr Broom', 'Sabay-Sabay']
 function Title() {
   return (
     <div className="title">
@@ -72,6 +73,11 @@ export default function App() {
   const photos = useRef<HTMLDialogElement>(null)
   const initialized = useCallback(() => setReady(true), [])
   useEffect(startHomeAudio, [])
+  useEffect(() => {
+    const syncShow = () => tl.current?.paused(document.hidden || state.paused)
+    document.addEventListener('visibilitychange', syncShow)
+    return () => document.removeEventListener('visibilitychange', syncShow)
+  }, [])
   const mark = (i: number) => {
     state.hover = i
     setHover(i)
@@ -83,6 +89,7 @@ export default function App() {
       state.sideStart = -100
     }
     unlock()
+    mark(-1)
     state.selected = i
     select(i)
   }
@@ -138,9 +145,9 @@ export default function App() {
         togglePause()
       }
       if (mode !== 'choose' || !ready) return
-      if (['1', '2', '3'].includes(e.key)) choose(+e.key - 1)
-      if (e.key === 'ArrowRight') choose((selected + 1) % 3)
-      if (e.key === 'ArrowLeft') choose(selected < 0 ? 2 : (selected + 2) % 3)
+      if (['1', '2', '3', '4'].includes(e.key)) choose(+e.key - 1)
+      if (e.key === 'ArrowRight') choose((selected + 1) % 4)
+      if (e.key === 'ArrowLeft') choose(selected < 0 ? 3 : (selected + 3) % 4)
       if (e.key === 'Enter' && selected >= 0 && !(e.target instanceof HTMLButtonElement)) start(selected)
     }
     document.addEventListener('fullscreenchange', sync)
@@ -315,52 +322,51 @@ export default function App() {
                   </figure>
                 </div>
               </dialog>
-              <div className="sr-only">
-                {rockets.map(({ name }, i) => (
-                  <button
-                    key={name}
-                    aria-pressed={selected === i}
-                    onFocus={() => mark(i)}
-                    onBlur={() => mark(-1)}
-                    onClick={() => choose(i)}
-                  >
-                    {name}
-                    {launched.includes(i) && <Check />}
-                  </button>
-                ))}
-              </div>
-              <footer>
+
+              <footer className="launcher">
+                <div className="rocket-options" role="group" aria-label="Pumili ng rocket">
+                  {labels.map((name, i) => (
+                    <button
+                      key={name}
+                      aria-pressed={selected === i}
+                      className={hover === i ? 'over' : ''}
+                      onMouseEnter={() => mark(i)}
+                      onMouseLeave={() => mark(-1)}
+                      onFocus={() => mark(i)}
+                      onBlur={() => mark(-1)}
+                      onClick={() => choose(i)}
+                    >
+                      {selected === i || launched.includes(i) ? (
+                        <Check aria-hidden />
+                      ) : (
+                        <Rocket aria-hidden />
+                      )}
+                      {name}
+                    </button>
+                  ))}
+                </div>
                 {selected >= 0 ? (
-                  <>
-                    <div className="choice">{rockets[selected].name}</div>
-                    <div className="buttons">
-                      <button className="primary" onClick={() => start(selected)}>
-                        SINDIHAN NA! 🔥
-                      </button>
-                      <button onClick={() => choose(-1)}>Palitan</button>
-                    </div>
-                  </>
+                  <div className="buttons confirm">
+                    <button className="primary" onClick={() => start(selected)}>
+                      SINDIHAN NA! <span>{labels[selected]}</span>
+                    </button>
+                    <button onClick={() => choose(-1)}>Palitan</button>
+                  </div>
                 ) : (
-                  <>
-                    {hover >= 0 && (
-                      <div className="hover-name choice" style={{ color: rockets[hover].glow }}>
-                        {rockets[hover].name}
-                      </div>
-                    )}
-                    <div className="side-actions">
-                      <button className="minor" onClick={() => playSide(0)}>
-                        <img src="/textures/sinturon.webp" alt="" />
-                        Sinturon ni Dario
-                      </button>
-                      <button className="primary launch-all" onClick={() => start(3)}>
-                        <Rocket aria-hidden size={19} strokeWidth={2.4} /> SABAY-SABAY NA!
-                      </button>
-                      <button className="minor" onClick={() => playSide(1)}>
-                        <img src="/textures/fountain.webp" alt="" />
-                        Fountain by Tibo
-                      </button>
-                    </div>
-                  </>
+                  <div className="side-actions">
+                    <button className="minor kwitis" onClick={() => playSide(2)}>
+                      <img src="/logos/antigravity-color.svg" alt="" />
+                      Kwitis ni Sundar
+                    </button>
+                    <button className="minor" onClick={() => playSide(0)}>
+                      <img src="/textures/sinturon.webp" alt="" />
+                      Sinturon ni Dario
+                    </button>
+                    <button className="minor fountain" onClick={() => playSide(1)}>
+                      <img src="/textures/fountain.webp" alt="" />
+                      Fountain by Tibo
+                    </button>
+                  </div>
                 )}
               </footer>
             </>

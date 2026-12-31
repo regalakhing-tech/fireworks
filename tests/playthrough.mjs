@@ -74,7 +74,8 @@ try {
   await button('Fountain by Tibo').click()
   await page.waitForTimeout(1140)
   await snap('fountain')
-  await button('SABAY-SABAY NA!').click()
+  await button('Sabay-Sabay').click()
+  await page.getByText('SINDIHAN NA!', { exact: false }).click()
   await button('Return to selection').click()
   for (let i = 0; i < 4; i++) {
     if (i < 3) {

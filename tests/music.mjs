@@ -25,6 +25,28 @@ try {
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push(r.url())
   })
+  // Headless Chrome sometimes grants autoplay despite the command-line flag.
+  // Hold the context suspended until a trusted input in the blocked case.
+  if (blocked)
+    await page.addInitScript(() => {
+      let tapped = false
+      window.addEventListener(
+        'pointerdown',
+        (event) => {
+          if (event.isTrusted) tapped = true
+        },
+        true,
+      )
+      window.AudioContext = class extends AudioContext {
+        constructor(...args) {
+          super(...args)
+          void super.suspend()
+        }
+        resume() {
+          return tapped ? super.resume() : Promise.resolve()
+        }
+      }
+    })
   await page.addInitScript(() => {
     window.tracks = new Set()
     window.noises = 0
@@ -71,7 +93,8 @@ try {
   await check(0)
   await press('Unmute')
   await check(1)
-  await press('SABAY-SABAY NA!')
+  await press('Sabay-Sabay')
+  await page.getByText('SINDIHAN NA!', { exact: false }).click()
   await check(0)
   await press('Return to selection')
   await check(1)

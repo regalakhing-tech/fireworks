@@ -1,6 +1,7 @@
 ﻿import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as T from 'three'
+import { KwitisFlight } from './Kwitis'
 import { ClaudeCard } from '../components/ClaudeCard'
 import { ease, layout, random, state } from '../config/fireworks'
 import { streetTime, streetDuration, drop } from '../config/street'
@@ -30,7 +31,9 @@ void main(){
  else if(shape<5.5) xy=polar(3.*a+clock*motion)*(.14+.89*fract(u*2.));
  else if(shape<6.5) xy=vec2(s,c)*(.60+.46*cos(4.*a)) * mat2(.85,.53,-.53,.85);
  else if(shape<7.5) xy=star(u,4.,.57);
- else xy=polar(a)*vec2(1.06,.85);
+ else if(shape<8.5) xy=polar(a)*vec2(1.06,.85);
+ else if(shape<9.5) xy=vec2(s*s*s,c*c*c)*1.22;
+ else xy=vec2(s,c*.57)*mat2(.90,.44,-.44,.90)*vec2(1.,sign(v-.37));
  float bloom=1.-pow(1.-clamp(age/.56,0.,1.),3.);
  float fall=smoothstep(1.38,2.,age)*(1.-finale);
  float pulse=exp(-fract(clock*2.)*5.);
@@ -66,6 +69,8 @@ const palette = [
   [0xff73cd, 0xe9dfff],
   [0x43ffcf, 0x82c3ff],
   [0xff7b3c, 0xffed9c],
+  [0x44bfff, 0xec66ff],
+  [0x47fabc, 0xffae44],
 ].map((pair) => pair.map((color) => new T.Color(color).convertLinearToSRGB()))
 
 export default function StreetStage({ badges }: { badges: T.CanvasTexture[] }) {
@@ -111,6 +116,7 @@ export default function StreetStage({ badges }: { badges: T.CanvasTexture[] }) {
     const n = Math.min(8, Math.floor(t / 2)),
       age = t - n * 2
     const belt = state.side === 0,
+      kwitis = state.side === 2,
       final = t >= drop
     const span = Math.min(0.5, aspect * 0.62)
     const pulse = state.reduced ? 0 : Math.exp(-(t % 0.5) * 11)
@@ -124,15 +130,17 @@ export default function StreetStage({ badges }: { badges: T.CanvasTexture[] }) {
     stars.current.geometry.setDrawRange(0, state.reduced ? 460 : state.lowPower ? 1000 : 1680)
     const u = (stars.current.material as T.ShaderMaterial).uniforms
     u.clock.value = t
-    u.shape.value = n
+    const shape = kwitis ? [9, 9, 3, 10, 5, 9, 4, 10, 8][n] : n
+    stars.current.visible = !kwitis || n !== 0
+    u.shape.value = shape
     u.age.value = age
     u.finale.value = final ? 1 : 0
     u.motion.value = state.reduced ? 0 : 1
     u.energy.value = power
     u.pixels.value =
       gl.getPixelRatio() * Math.min(1.35, Math.max(0.78, Math.min(size.width, size.height) / 740))
-    u.primary.value.copy(palette[n][0])
-    u.secondary.value.copy(palette[n][1])
+    u.primary.value.copy(palette[kwitis && final ? 9 : shape][0])
+    u.secondary.value.copy(palette[kwitis && final ? 10 : shape][1])
     const show = final && belt
     card.current.visible = show
     if (show) {
@@ -144,21 +152,31 @@ export default function StreetStage({ badges }: { badges: T.CanvasTexture[] }) {
         -0.034,
       )
     }
-    icons.current.visible = !show
+    icons.current.visible = !show && (!kwitis || n % 2 === 1 || final)
     if (!show) {
       icons.current.children.forEach((child, i) => {
         const sprite = child as T.Sprite
-        sprite.visible = final || i === 0
+        sprite.visible = final ? !kwitis || i < 2 : i === 0
         if (!sprite.visible) return
-        const idx = belt ? n % 2 : 2 + (final ? i : n % 4)
+        const idx = kwitis
+          ? 6 + (final ? i : Math.floor(n / 2) % 2)
+          : belt
+            ? n % 2
+            : 2 + (final ? i : n % 4)
         sprite.material.map = badges[idx]
         const a = i * Math.PI * 0.5 + Math.PI * 0.25 + (state.reduced ? 0 : age * 0.57)
         const rad = final ? span * 0.29 : 0
         sprite.position.set(Math.cos(a) * rad, Math.sin(a) * rad, 0.04)
+        if (kwitis && final)
+          sprite.position.set(
+            (i - 0.5) * span * 0.52,
+            state.reduced ? 0 : 0.032 * span * Math.sin(age * 4 + i * Math.PI),
+            0.04,
+          )
         sprite.material.opacity = power
         sprite.scale.setScalar(
           span *
-            (final ? 0.35 : 0.32) *
+            (kwitis ? 0.46 : final ? 0.35 : 0.32) *
             power *
             (1 + 0.18 * pulse) *
             ease(age / 0.28) *
@@ -197,6 +215,7 @@ export default function StreetStage({ badges }: { badges: T.CanvasTexture[] }) {
           fragmentShader={fragment}
         />
       </points>
+      <KwitisFlight badge={badges[7]} />
       <group ref={icons}>
         {[0, 1, 2, 3].map((i) => (
           <sprite key={i} renderOrder={8}>

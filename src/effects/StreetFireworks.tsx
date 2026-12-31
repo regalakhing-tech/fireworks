@@ -67,7 +67,7 @@ function Smoke() {
   const clouds = useRef<T.Group>(null!)
   useFrame(() => {
     const elapsed = streetTime()
-    clouds.current.visible = elapsed < streetDuration && state.t < 0
+    clouds.current.visible = elapsed < streetDuration && state.t < 0 && state.side !== 2
     if (!clouds.current.visible) return
     const belt = state.side === 0
     clouds.current.children.forEach((obj, i) => {
@@ -113,9 +113,10 @@ export default function StreetFireworks() {
     root.current.scale.setScalar(k * Math.min(w * 0.4, h * 0.49))
     const t = streetTime()
     const belt = state.side === 0
-    const active = t < streetDuration
+    const active = t < streetDuration && state.side !== 2
     sparks.current.visible = active
-    flash.current.visible = reflection.current.visible = t < (belt ? drop + 0.42 : fountainSeconds + 0.2)
+    flash.current.visible = reflection.current.visible =
+      active && t < (belt ? drop + 0.42 : fountainSeconds + 0.2)
     if (!active) return
     sparks.current.geometry.setDrawRange(
       0,
