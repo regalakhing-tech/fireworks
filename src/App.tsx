@@ -1,0 +1,285 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Maximize, Minimize, Volume2, VolumeX, Rocket, Orbit, Pause, Play, X, Check } from 'lucide-react'
+import { state, rockets } from './config/fireworks'
+import { play } from './animations/masterTimeline'
+import { unlock, pauseAudio, stopEffects, playSide } from './audio'
+import Experience from './components/Experience'
+function Title() {
+  return (
+    <div className="title">
+      <h1>
+        <span>GOODBYE</span> <span className="gold">2026</span>
+      </h1>
+      <p>
+        <i />
+        Pumili ng paputok!
+        <i />
+      </p>
+    </div>
+  )
+}
+function Medal() {
+  return (
+    <svg
+      width="26"
+      height="26"
+      viewBox="0 0 28 28"
+      fill="none"
+      stroke="#ffca60"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+    >
+      {Array.from({ length: 12 }, (_, i) => (
+        <path
+          key={i}
+          transform={'rotate(' + i * 30 + ' 14 14)'}
+          d={i % 2 ? 'M14 8V5' : 'M14 10V4 M14 1.5v.05'}
+        />
+      ))}
+    </svg>
+  )
+}
+export default function App() {
+  const [ready, setReady] = useState(false),
+    [mode, setMode] = useState('choose'),
+    [selected, select] = useState(-1),
+    [hover, setHover] = useState(-1),
+    [muted, mute] = useState(false),
+    [small, reduce] = useState(matchMedia('(prefers-reduced-motion: reduce)').matches),
+    [full, setFull] = useState(false),
+    [count, setCount] = useState(0),
+    [paused, pause] = useState(false)
+  const [launched, save] = useState<number[]>(() =>
+    JSON.parse(sessionStorage.getItem('launched26') || '[]'),
+  )
+  const tl = useRef<ReturnType<typeof play> | null>(null)
+  const initialized = useCallback(() => setReady(true), [])
+  const mark = (i: number) => {
+    state.hover = i
+    setHover(i)
+  }
+  function choose(i: number) {
+    if (mode !== 'choose') return
+    unlock()
+    state.selected = i
+    select(i)
+  }
+  function reset() {
+    tl.current?.kill()
+    stopEffects()
+    state.paused = false
+    pauseAudio(false)
+    state.sideStart = -100
+    state.t = -1
+    state.selected = -1
+    select(-1)
+    mark(-1)
+    setMode('choose')
+    setCount(0)
+    pause(false)
+  }
+  function start(i: number) {
+    if (i < 0) return
+    stopEffects()
+    unlock()
+    mark(-1)
+    select(i)
+    state.selected = i
+    setMode('play')
+    tl.current = play(setCount, () => {
+      const done = Array.from(new Set([...launched, ...(i === 3 ? [0, 1, 2] : [i])]))
+      save(done)
+      sessionStorage.setItem('launched26', JSON.stringify(done))
+      setMode('end')
+    })
+  }
+  function togglePause() {
+    state.paused = !paused
+    pauseAudio(!paused)
+    tl.current?.paused(!paused)
+    pause(!paused)
+  }
+  useEffect(() => {
+    document.body.dataset.mode = mode
+    state.reduced = small
+    const sync = () => setFull(!!document.fullscreenElement)
+    function key(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        reset()
+        return
+      }
+      if (mode === 'play' && e.code === 'Space') {
+        e.preventDefault()
+        togglePause()
+      }
+      if (mode !== 'choose' || !ready) return
+      if (['1', '2', '3'].includes(e.key)) choose(+e.key - 1)
+      if (e.key === 'ArrowRight') choose((selected + 1) % 3)
+      if (e.key === 'ArrowLeft') choose(selected < 0 ? 2 : (selected + 2) % 3)
+      if (e.key === 'Enter' && selected >= 0 && !(e.target instanceof HTMLButtonElement)) start(selected)
+    }
+    document.addEventListener('fullscreenchange', sync)
+    window.addEventListener('keydown', key)
+    return () => {
+      window.removeEventListener('keydown', key)
+      document.removeEventListener('fullscreenchange', sync)
+    }
+  })
+  const toggleSound = () => {
+    unlock(!muted)
+    mute(!muted)
+  }
+  const fullscreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen()
+    else document.documentElement.requestFullscreen()
+  }
+  return (
+    <main className={'fixed inset-0 overflow-hidden ' + (small ? 'reduced' : '')}>
+      <div className={'absolute inset-0 ' + (hover >= 0 && mode === 'choose' ? 'cursor-pointer' : '')}>
+        <Experience
+          selected={selected}
+          choose={choose}
+          hover={(i) => mode === 'choose' && mark(i)}
+          ready={initialized}
+        />
+      </div>
+      <div className="vignette" />
+      {!ready && (
+        <div className="loader">
+          GOODBYE <b>2026</b>
+        </div>
+      )}
+      {ready && (
+        <>
+          {mode === 'choose' && (
+            <div className="tracker">
+              <Medal />
+              <strong>
+                {launched.length} <span>/</span> 3
+              </strong>{' '}
+              Launched
+            </div>
+          )}
+          <div className="controls flex gap-2">
+            {mode === 'play' && (
+              <>
+                <button aria-label="Return to selection" title="Return to selection" onClick={reset}>
+                  <X />
+                </button>
+                <button
+                  aria-label={paused ? 'Resume' : 'Pause'}
+                  title={paused ? 'Resume' : 'Pause'}
+                  onClick={togglePause}
+                >
+                  {paused ? <Play /> : <Pause />}
+                </button>
+              </>
+            )}
+            <button
+              onClick={toggleSound}
+              title={muted ? 'Unmute' : 'Mute'}
+              aria-label={muted ? 'Unmute' : 'Mute'}
+            >
+              {muted ? <VolumeX /> : <Volume2 />}
+            </button>
+            {mode !== 'play' && (
+              <button
+                onClick={() => reduce(!small)}
+                className={small ? 'lit' : ''}
+                aria-pressed={small}
+                title="Reduce motion"
+                aria-label="Reduce motion"
+              >
+                <Orbit />
+              </button>
+            )}
+            {document.fullscreenEnabled && (
+              <button
+                onClick={fullscreen}
+                title={full ? 'Exit fullscreen' : 'Fullscreen'}
+                aria-label={full ? 'Exit fullscreen' : 'Fullscreen'}
+              >
+                {full ? <Minimize /> : <Maximize />}
+              </button>
+            )}
+          </div>
+          {mode === 'choose' && (
+            <>
+              <Title />
+              <div className="sr-only">
+                {rockets.map(({ name }, i) => (
+                  <button
+                    key={name}
+                    aria-pressed={selected === i}
+                    onFocus={() => mark(i)}
+                    onBlur={() => mark(-1)}
+                    onClick={() => choose(i)}
+                  >
+                    {name}
+                    {launched.includes(i) && <Check />}
+                  </button>
+                ))}
+              </div>
+              <footer>
+                {selected >= 0 ? (
+                  <>
+                    <div className="choice">{rockets[selected].name}</div>
+                    <div className="buttons">
+                      <button className="primary" onClick={() => start(selected)}>
+                        SINDIHAN NA! 🔥
+                      </button>
+                      <button onClick={() => choose(-1)}>Palitan</button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {hover >= 0 && (
+                      <div className="hover-name choice" style={{ color: rockets[hover].glow }}>
+                        {rockets[hover].name}
+                      </div>
+                    )}
+                    <div className="side-actions">
+                      <button className="minor" onClick={() => playSide(0)}>
+                        Sinturon ni Hudas
+                      </button>
+                      <button className="primary launch-all" onClick={() => start(3)}>
+                        <Rocket aria-hidden size={19} strokeWidth={2.4} /> SABAY-SABAY NA!
+                      </button>
+                      <button className="minor" onClick={() => playSide(1)}>
+                        Fountain
+                      </button>
+                    </div>
+                  </>
+                )}
+              </footer>
+            </>
+          )}
+          {count > 0 && (
+            <div key={count} className="number">
+              {count}
+            </div>
+          )}
+          {paused && (
+            <button className="primary resume" aria-label="Resume fireworks" onClick={togglePause}>
+              Resume
+            </button>
+          )}
+          {mode === 'end' && (
+            <footer className={'buttons end ' + (selected === 2 ? 'doom' : '')}>
+              <span className="sr-only">Happy New Year, Everyone! Welcome 2027</span>
+              <button className="primary" onClick={() => start(selected)}>
+                PAPUTOK ULIT! 🎆
+              </button>
+              <button onClick={reset}>PUMILI NG IBA</button>
+              {selected !== 3 && (
+                <button className="primary" onClick={() => start(3)}>
+                  SABAY-SABAY NA! 🚀
+                </button>
+              )}
+            </footer>
+          )}
+        </>
+      )}
+    </main>
+  )
+}

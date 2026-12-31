@@ -1,0 +1,221 @@
+import { state } from './config/fireworks'
+
+const playing = new Set<AudioScheduledSourceNode>()
+function schedule(source: AudioScheduledSourceNode, start: number, duration: number) {
+  playing.add(source)
+  source.onended = () => {
+    playing.delete(source)
+    source.disconnect()
+  }
+  source.start(start)
+  source.stop(start + duration + 0.01)
+}
+export function stopEffects() {
+  for (const voice of playing) voice.stop()
+  playing.clear()
+}
+let paused = false
+export function pauseAudio(value: boolean) {
+  paused = value
+  if (!audio) return
+  if (value) audio.suspend()
+  else audio.resume()
+}
+let audio: AudioContext | undefined,
+  master: GainNode,
+  noise: AudioBuffer,
+  muted = false
+function sound(
+  hz: number,
+  end: number,
+  time: number,
+  gain: number,
+  type: OscillatorType | 'noise' = 'sine',
+  delay = 0,
+) {
+  if (!audio || muted) return
+  const start = audio.currentTime + delay
+  const amp = audio.createGain(),
+    source = type === 'noise' ? audio.createBufferSource() : audio.createOscillator()
+  let param: AudioParam
+  if (source instanceof OscillatorNode) {
+    source.type = type as OscillatorType
+    param = source.frequency
+    source.connect(amp)
+  } else {
+    source.buffer = noise
+    source.loop = true
+    const filter = audio.createBiquadFilter()
+    filter.type = 'lowpass'
+    source.connect(filter).connect(amp)
+    param = filter.frequency
+  }
+  param.setValueAtTime(hz, start)
+  param.exponentialRampToValueAtTime(end, start + time)
+  amp.gain.setValueAtTime(0, start)
+  amp.gain.linearRampToValueAtTime(gain, start + Math.min(0.028, time * 0.11))
+  amp.gain.exponentialRampToValueAtTime(0.00001, start + time)
+  amp.connect(master)
+  schedule(source, start, time)
+}
+export function unlock(mute = muted) {
+  muted = mute
+  if (!audio) {
+    audio = new AudioContext()
+    master = audio.createGain()
+    const compressor = audio.createDynamicsCompressor()
+    compressor.threshold.value = -11
+    compressor.ratio.value = 6
+    master.connect(compressor).connect(audio.destination)
+    noise = audio.createBuffer(1, audio.sampleRate * 3, audio.sampleRate)
+    const d = noise.getChannelData(0)
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    setInterval(() => {
+      if (document.hidden || document.body.dataset.mode === 'play') return
+      sound(440, 280, 6, 0.05, 'noise')
+      for (let j = 0; j < 4; j++) sound(3450, 3780, 0.108, 0.009, 'sine', 0.145 * j)
+      if (Math.random() > 0.5) sound(230, 56, 1.75, 0.16, 'noise', 1.2)
+    }, 3100)
+  }
+  if (!paused) audio.resume()
+  master.gain.value = muted ? 0 : 0.65
+  sound(810, 468, 0.117, 0.097, 'triangle')
+}
+// A bright, continuous fuse hiss with independently timed grains of crackle.
+function fuse(duration: number) {
+  if (!audio || muted) return
+  const now = audio.currentTime,
+    src = audio.createBufferSource(),
+    gain = audio.createGain()
+  const hp = audio.createBiquadFilter(),
+    lp = audio.createBiquadFilter()
+  src.buffer = noise
+  src.loop = true
+  src.playbackRate.value = 1.27
+  hp.type = 'highpass'
+  hp.frequency.value = 1490
+  lp.type = 'lowpass'
+  lp.frequency.setValueAtTime(3300, now)
+  lp.frequency.exponentialRampToValueAtTime(10600, now + duration)
+  src.connect(hp).connect(lp).connect(gain).connect(master)
+  gain.gain.setValueAtTime(0.001, now)
+  for (let i = 1; i <= 50; i++)
+    gain.gain.linearRampToValueAtTime(
+      (0.092 + (0.32 * i) / 50) * (0.65 + Math.random() * 0.45),
+      now + (duration * i) / 51,
+    )
+  gain.gain.linearRampToValueAtTime(0, now + duration)
+  schedule(src, now, duration)
+}
+function whistle(delay: number, pitch: number) {
+  if (!audio || muted) return
+  const start = audio.currentTime + delay,
+    gain = audio.createGain(),
+    src = audio.createOscillator()
+  src.frequency.setValueAtTime(410 * pitch, start)
+  src.frequency.exponentialRampToValueAtTime(2240 * pitch, start + 0.51)
+  src.frequency.exponentialRampToValueAtTime(1120 * pitch, start + 1.53)
+  gain.gain.setValueAtTime(0.001, start)
+  gain.gain.linearRampToValueAtTime(0.107, start + 0.26)
+  gain.gain.exponentialRampToValueAtTime(0.001, start + 1.7)
+  src.connect(gain).connect(master)
+  schedule(src, start, 1.7)
+}
+function reveal() {
+  if (state.selected === 0 || state.selected === 3) {
+    for (const [i, n] of [392, 494, 587, 784, 988].entries()) sound(n, n, 1.17, 0.083, 'sine', i * 0.107)
+  }
+  if (state.selected === 1 || state.selected === 3) {
+    for (const [i, n] of [392, 523, 784, 1046].entries()) sound(n, n, 0.18, 0.041, 'square', i * 0.073)
+  }
+  if (state.selected === 2 || state.selected === 3) {
+    sound(90, 32, 2.47, 0.2, 'triangle')
+    for (const [i, n] of [102, 222, 355, 557, 792].entries())
+      sound(n, n * 0.92, 1.78, 0.072, 'sine', 0.04 * i)
+    for (const delay of [0, 0.05, 0.12, 0.45, 0.58]) sound(7200, 67, 0.43, 0.29, 'noise', delay)
+  }
+}
+export function playSide(side: number) {
+  if (state.t >= 0 || state.selected !== -1) return
+  stopEffects()
+  unlock()
+  state.side = side
+  state.sideStart = performance.now() / 1000
+  if (side === 1) {
+    fuse(2.24)
+    whistle(0.19, 0.77)
+  } else fuse(0.29)
+  for (let j = 0; j < 20; j++) {
+    const delay = 0.22 + (1.87 * j) / 19
+    sound(6200, 410, 0.114, side ? 0.09 : 0.41, 'noise', delay)
+    if (!side) sound(250 + Math.random() * 185, 64, 0.145, 0.25, 'triangle', delay)
+  }
+  sound(2350, 70, 0.72, 0.48, 'noise', 2.13)
+}
+export function distantBurst(id: number) {
+  if (!audio || muted || paused || document.hidden) return
+  const gain = state.t < 0 ? 0.115 : 0.18
+  sound(670 + id * 110, 63, 1.29, gain, 'noise', 0.11)
+  sound(124 + id * 21, 49, 0.56, gain * 0.44, 'sine', 0.105)
+  for (let j = 0; j < 6; j++) sound(4500, 1320, 0.093, gain * 0.28, 'noise', 0.31 + j * 0.065)
+}
+export function cue(t: number) {
+  if (t === 4.92) {
+    fuse(4.08)
+    return
+  }
+  if (t === 22.43) {
+    reveal()
+    return
+  }
+  if (t === 29.48) {
+    sound(785, 785, 0.48, 0.082)
+    sound(1175, 1175, 0.86, 0.085, 'sine', 0.112)
+    return
+  }
+  if (t < 4) {
+    sound(870, 120, 0.18, 0.18, 'noise')
+    sound(128, 56, 0.09, 0.087)
+  } else if (t < 5) {
+    sound(453, 2260, 1.69, 0.184, 'sine')
+    sound(640, 7200, 1.5, 0.13, 'noise')
+  } else if (t === 5.9) {
+    for (let i = 0; i < 36; i++) sound(5700, 1140, 0.17, 0.064 + 0.003 * i, 'noise', i * 0.084)
+  } else if (t < 9) {
+    sound(528 + 80 * (t - 6), 367, 0.48, 0.22)
+    sound(160, 49, 0.54, 0.31)
+  } else if (t === 9) {
+    whistle(0, 1)
+    if (state.selected === 3) {
+      whistle(0.13, 0.79)
+      whistle(0.25, 1.18)
+    }
+    sound(1900, 122, 3.4, 1.23, 'noise')
+    sound(51, 790, 2.4, 0.28)
+    sound(2380, 850, 2, 0.14)
+  } else if (t < 21) {
+    sound(220, 80, 4.2, 0.52, 'noise')
+    sound(74, 36, 4, 0.19)
+  } else if (t < 26 || t >= 33) {
+    const k = t === 21.4 ? 1 : 0.36
+    if (t === 21.4) {
+      sound(8800, 103, 0.174, 0.85, 'noise')
+      sound(141, 45, 0.83, 0.49, 'triangle', 0.077)
+      sound(405, 78, 1.59, 0.34, 'noise', 0.83)
+    }
+    sound(98, 21, 2.8, k * 0.82)
+    sound(3900, 157, 2.31, k * 1.25, 'noise')
+    sound(704, 80, 2, k * 0.64, 'noise', 0.37)
+    for (let j = 0; j < 23; j++) sound(6800, 1925, 0.23, 0.09, 'noise', 0.21 + j * 0.062)
+  } else
+    [0, 4, 7, 12, 16, 19, 24].forEach((n, j) =>
+      sound(
+        (t < 32 ? 330 : 262) * 2 ** (n / 12),
+        520 * 2 ** (n / 12),
+        t < 32 ? 0.35 : 1.8,
+        0.083,
+        'triangle',
+        j * 0.117,
+      ),
+    )
+}
