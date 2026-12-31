@@ -1,4 +1,88 @@
 @import 'tailwindcss';
+.subtitles {
+  --accent: #ffce57;
+  position: absolute;
+  inset-inline: 0;
+  bottom: max(7%, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.32em;
+  font:
+    400 min(6.55vw, 7vh, 72px)/1.13 'Lilita One',
+    sans-serif;
+  pointer-events: none;
+  color: #fff9e8;
+  white-space: nowrap;
+  -webkit-text-stroke: 0.145em #0a0a22;
+  paint-order: stroke fill;
+  filter: drop-shadow(0 0.075em #090821) drop-shadow(0 0.03em 0.1em #10091c);
+}
+.subtitles.theme-0 {
+  --accent: #ffd657;
+}
+.subtitles.theme-1 {
+  --accent: #ff986a;
+}
+.subtitles.theme-2 {
+  --accent: #62ffa7;
+}
+.subtitles .sung {
+  color: var(--accent);
+}
+.subtitles .current {
+  color: var(--accent);
+  transform: translateY(-0.06em);
+}
+.theme-0 span[aria-hidden]:nth-child(2),
+.theme-3 span[aria-hidden]:nth-child(2) {
+  --accent: #70beff;
+}
+.theme-0 span[aria-hidden]:nth-child(4) {
+  --accent: #ff616c;
+}
+.theme-3 span[aria-hidden]:nth-child(3),
+.theme-3 span[aria-hidden]:nth-child(4) {
+  --accent: #ff9562;
+}
+.theme-3 span[aria-hidden]:nth-child(5) {
+  --accent: #67ff9e;
+}
+.subtitles.aside {
+  font:
+    650 min(4.1vw, 3.8vh, 32px)/1.2 'Outfit Variable',
+    sans-serif;
+}
+.subtitles.aside .current {
+  color: #fff7de;
+}
+main:not(.reduced) .subtitles:not(.aside) .current {
+  animation: word-pop 0.3s ease-out both;
+}
+@keyframes word-pop {
+  0% {
+    transform: translateY(0.06em) scale(0.92);
+  }
+  40% {
+    transform: translateY(-0.16em) scale(1.07) rotate(-3deg);
+  }
+  100% {
+    transform: translateY(-0.06em) scale(1.03);
+  }
+}
+body[data-mode='end'] .subtitles {
+  bottom: max(17%, 85px);
+}
+@media (max-width: 640px) {
+  body[data-mode='end'] .subtitles {
+    bottom: max(19%, 136px);
+  }
+}
+@media (max-aspect-ratio: 0.64) {
+  body[data-mode='end'] .subtitles {
+    bottom: 35.2%;
+  }
+}
 :root {
   font-family: 'Outfit Variable', sans-serif;
   color: #fff4df;

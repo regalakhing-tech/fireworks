@@ -16,6 +16,7 @@ import { state, rockets } from './config/fireworks'
 import { play } from './animations/masterTimeline'
 import { unlock, pauseAudio, stopEffects, playSide } from './audio'
 import Experience from './components/Experience'
+import Subtitles from './components/Subtitles'
 function Title() {
   return (
     <div className="title">
@@ -338,6 +339,7 @@ export default function App() {
               </footer>
             </>
           )}
+          {mode !== 'choose' && <Subtitles selected={selected} />}
           {count > 0 && (
             <div key={count} className="number">
               {count}

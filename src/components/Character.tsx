@@ -40,6 +40,21 @@ function Stroke({ p, c, w }: { p: XYZ[]; c: string; w: number }) {
   )
 }
 const print = paint(256, 256, (c) => botPrint(c, 128, 128, 20, '#fff4df'))
+const jerseyPrint = () =>
+  paint(640, 512, (c) => {
+    c.textAlign = 'center'
+    c.lineJoin = 'round'
+    c.strokeStyle = '#661e16'
+    c.lineWidth = 20
+    c.fillStyle = '#fff6cf'
+    c.font = '190px Anton'
+    for (const [i, name] of ['DARIO', 'AMODEI'].entries()) {
+      const y = 207 + i * 217
+      c.strokeText(name, 320, y, 585)
+      c.fillText(name, 320, y, 585)
+    }
+    c.fillRect(95, 463, 450, 13)
+  })
 const locks = Array.from({ length: 15 }, (_, j) => {
   const rnd = random(5001 + j * 684)
   return [rnd(), rnd(), rnd(), rnd()]
@@ -114,6 +129,22 @@ function Head() {
           ]}
         />
         <Ball p={[0, 0.297, -0.036]} s={[0.64, 0.404, 0.564]} c={hair} />
+        <mesh scale={[0.659, 0.668, 0.625]} castShadow>
+          <sphereGeometry args={[1, 36, 20, Math.PI - 0.04, Math.PI + 0.08, 0, 2.13]} />
+          <meshStandardMaterial color={hair} roughness={0.46} />
+        </mesh>
+        {locks.slice(0, 10).map(([a, b], i) => {
+          const angle = (i - 4.5) * 0.3
+          return (
+            <Ball
+              key={i}
+              p={[0.535 * Math.sin(angle), -0.225 - 0.03 * b, -0.504 * Math.cos(angle)]}
+              s={[0.133, 0.168 + 0.05 * a, 0.119]}
+              c={hair}
+              r={[-0.21, -angle, 0.26]}
+            />
+          )
+        })}
         {[-1, 1].map((d) => (
           <Ball
             key={d}
@@ -230,6 +261,7 @@ function Limb({ side, leg }: { side: number; leg?: boolean }) {
   )
 }
 export default function Character() {
+  const jersey = useMemo(jerseyPrint, [])
   const root = useRef<T.Group>(null!),
     torso = useRef<T.Bone>(null!),
     skeleton = useRef<T.Group>(null!)
@@ -261,6 +293,10 @@ export default function Character() {
             <meshStandardMaterial color={orange} />
           </mesh>
           <Ball p={[0, 1.47, 0]} s={[0.36, 0.147, 0.27]} c={orange} />
+          <mesh position-y={1.165} scale-z={0.784}>
+            <cylinderGeometry args={[0.365, 0.428, 0.506, 28, 1, true, Math.PI - 0.835, 1.67]} />
+            <meshBasicMaterial map={jersey} transparent depthWrite={false} />
+          </mesh>
 
           <mesh position={[0, 1.165, 0.317]} rotation-x={0.095}>
             <planeGeometry args={[0.46, 0.46]} />

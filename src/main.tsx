@@ -1,5 +1,6 @@
 ﻿import { createRoot } from 'react-dom/client'
 import '@fontsource/anton/latin-400.css'
+import '@fontsource/lilita-one/latin-400.css'
 import '@fontsource-variable/outfit/index.css'
 import './style.css'
 import App from './App'

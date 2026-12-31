@@ -60,6 +60,8 @@ try {
     assert.ok(Math.abs(cues[i] - target) < 1.5)
   }
   await page.screenshot({ path: 'artifacts/mobile-finale.jpg' })
+  await page.locator('.subtitles .current', { hasText: 'Everyone!' }).waitFor({ timeout: 12000 })
+  await page.screenshot({ path: 'artifacts/mobile-caption.jpg' })
   await page.waitForFunction(() => window.finished.length === 3, null, { timeout: 16000 })
   const lengths = await page.evaluate(() => window.finished)
   console.log('Full playback durations', lengths)

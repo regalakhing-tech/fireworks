@@ -18,12 +18,18 @@ function prepareClip(ctx: AudioContext) {
 }
 
 let recordingEnd = 0
+let recordingStart = 0
+export function voiceTime() {
+  if (!audio || !recordingEnd || audio.currentTime >= recordingEnd) return -1
+  return audio.currentTime - recordingStart
+}
 function playRecording(volume: number) {
-  if (!audio || !recording || muted) return
+  if (!audio || !recording) return
   const src = audio.createBufferSource()
   const level = audio.createGain()
   src.buffer = recording
   const t = Math.max(audio.currentTime, recordingEnd)
+  recordingStart = t
   recordingEnd = t + recording.duration
   src.connect(level).connect(master)
   level.gain.setValueAtTime(volume, t)

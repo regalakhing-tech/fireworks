@@ -4,10 +4,10 @@ import { walk } from './characterTimeline'
 const cameraPath = new T.CatmullRomCurve3([
   V(-3.7, 1.52, 8.5),
   V(-3.35, 1.07, 7.75),
-  V(-2.2, 1.34, 8.61),
-  V(-0.45, 1.51, 7.54),
-  V(0.26, 1.58, 5.43),
-  V(-0.36, 1.91, 3.92),
+  V(-2.84, 1.34, 8.61),
+  V(-3.74, 1.55, 7.93),
+  V(-4.94, 1.64, 7.98),
+  V(-5.45, 1.68, 7.27),
 ])
 const orbitPath = new T.CatmullRomCurve3([
   V(0, -2.5, 7.2),
@@ -50,7 +50,7 @@ export function updateCamera(cam: T.PerspectiveCamera, aspect: number, dt: numbe
   walk(aspect)
   const mobile = aspect < 0.95
   if (t >= 0 && t < 16.35) {
-    const boy = state.boy.clone().add(V(0, 1.46 + 0.37 * ease((t - 3.64) / 0.76), 0))
+    const boy = state.boy.clone().add(V(0, 1.46 + 0.04 * ease((t - 3.64) / 0.76), 0))
     const track = cameraPath.getPoint(ease((t - 0.76) / 3.8))
     if (mobile)
       track
