@@ -36,6 +36,12 @@ try {
     await slow
     await route.fulfill({ contentType: 'audio/mp4', body: 'unsupported' })
   })
+  // On a cold CDN load the AAC request may time out before the scene is
+  // ready. Hold both formats so this always exercises a late first cue.
+  await page.route('**/paputok-fallback.mp3', async (route) => {
+    await slow
+    await route.continue()
+  })
   let fallback = false
   page.on('response', (r) => {
     if (r.url().endsWith('paputok-fallback.mp3') && r.ok()) fallback = true
