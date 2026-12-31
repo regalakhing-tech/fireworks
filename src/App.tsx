@@ -243,7 +243,7 @@ export default function App() {
                 <div>
                   <figure>
                     <img src="/textures/sinturon.webp" alt="A curved strip of red firecrackers" />
-                    <figcaption>Sinturon ni Hudas</figcaption>
+                    <figcaption>Sinturon ni Dario</figcaption>
                     <a
                       href="https://commons.wikimedia.org/wiki/File:Firecracker_roll.jpeg"
                       target="_blank"
@@ -267,7 +267,7 @@ export default function App() {
                       src="/textures/fountain.webp"
                       alt="A fountain sending a bright column of sparks into the air"
                     />
-                    <figcaption>Fountain</figcaption>
+                    <figcaption>Fountain by Tibo</figcaption>
                     <a
                       href="https://commons.wikimedia.org/wiki/File:Firecracker_Flowerpot.jpg"
                       target="_blank"
@@ -323,14 +323,14 @@ export default function App() {
                     <div className="side-actions">
                       <button className="minor" onClick={() => playSide(0)}>
                         <img src="/textures/sinturon.webp" alt="" />
-                        Sinturon ni Hudas
+                        Sinturon ni Dario
                       </button>
                       <button className="primary launch-all" onClick={() => start(3)}>
                         <Rocket aria-hidden size={19} strokeWidth={2.4} /> SABAY-SABAY NA!
                       </button>
                       <button className="minor" onClick={() => playSide(1)}>
                         <img src="/textures/fountain.webp" alt="" />
-                        Fountain
+                        Fountain by Tibo
                       </button>
                     </div>
                   </>

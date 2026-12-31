@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { Suspense, useMemo, useRef } from 'react'
+import StreetIcons from './StreetIcons'
 import { layout, random, state, ease, mix } from '../config/fireworks'
 import { pops, fountainSeconds } from '../config/street'
 import { coneX, FirecrackerBelt, FountainCone, tip } from '../components/StreetModels'
@@ -147,6 +148,9 @@ export default function StreetFireworks() {
     <group ref={root}>
       <FirecrackerBelt />
       <FountainCone />
+      <Suspense fallback={null}>
+        <StreetIcons />
+      </Suspense>
       <Smoke />
       <mesh ref={reflection} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[0.71, 1.49]} />

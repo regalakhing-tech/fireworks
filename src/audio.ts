@@ -6,7 +6,7 @@ let loading = false
 function prepareClip(ctx: AudioContext) {
   if (recording || loading) return
   loading = true
-  fetch('/paputok.mp3')
+  fetch('/paputok.m4a')
     .then((r) => r.arrayBuffer())
     .then((bytes) => ctx.decodeAudioData(bytes))
     .then((buffer) => {
@@ -17,30 +17,31 @@ function prepareClip(ctx: AudioContext) {
     }) // Live effects still work offline.
 }
 
-function playClip(duration: number, volume: number) {
+let recordingEnd = 0
+function playRecording(volume: number) {
   if (!audio || !recording || muted) return
   const src = audio.createBufferSource()
   const level = audio.createGain()
   src.buffer = recording
-  const t = audio.currentTime
+  const t = Math.max(audio.currentTime, recordingEnd)
+  recordingEnd = t + recording.duration
   src.connect(level).connect(master)
   level.gain.setValueAtTime(volume, t)
-  level.gain.setValueAtTime(volume, t + duration - 0.25)
-  level.gain.linearRampToValueAtTime(0, t + duration)
-  schedule(src, t, duration)
+  schedule(src, t)
 }
 
 const playing = new Set<AudioScheduledSourceNode>()
-function schedule(source: AudioScheduledSourceNode, start: number, duration: number) {
+function schedule(source: AudioScheduledSourceNode, start: number, duration?: number) {
   playing.add(source)
   source.onended = () => {
     playing.delete(source)
     source.disconnect()
   }
   source.start(start)
-  source.stop(start + duration + 0.01)
+  if (duration !== undefined) source.stop(start + duration + 0.01)
 }
 export function stopEffects() {
+  recordingEnd = 0
   for (const voice of playing) voice.stop()
   playing.clear()
 }
@@ -202,13 +203,12 @@ export function distantBurst(id: number) {
   for (let j = 0; j < 6; j++) sound(4500, 1320, 0.093, gain * 0.28, 'noise', 0.31 + j * 0.065)
 }
 export function cue(t: number) {
-  if (t === 30.4) {
-    // The final spoken greeting lands as the year finishes rotating into view.
-    playClip(7, 1.03)
+  if (t === 34.2) {
+    playRecording(1.03)
     return
   }
   if (t === 4.92) {
-    playClip(3.58, 0.52)
+    playRecording(0.72)
     fuse(4.08)
     return
   }
@@ -247,7 +247,7 @@ export function cue(t: number) {
   } else if (t < 26 || t >= 33) {
     const k = t === 21.4 ? 1 : 0.36
     if (t === 21.4) {
-      playClip(3.66, 0.82)
+      playRecording(0.82)
       sound(8800, 103, 0.174, 0.85, 'noise')
       sound(141, 45, 0.83, 0.49, 'triangle', 0.077)
       sound(405, 78, 1.59, 0.34, 'noise', 0.83)

@@ -14,11 +14,14 @@ try {
   const errors = []
   await page.addInitScript(() => {
     window.greetings = []
+    window.finished = []
     const prototype = AudioBufferSourceNode.prototype
     const start = prototype.start
     prototype.start = function (...args) {
-      if (Math.abs(this.buffer?.duration - 7) < 0.1) {
+      if (Math.abs(this.buffer?.duration - 12.65) < 0.1) {
         window.greetings.push(performance.now())
+        const t = args[0]
+        this.addEventListener('ended', () => window.finished.push(this.context.currentTime - t))
       }
       return start.apply(this, args)
     }
@@ -32,7 +35,10 @@ try {
   await page.waitForSelector('.tracker')
   await page.waitForTimeout(950)
   await page.screenshot({ path: 'artifacts/mobile-start.jpg' })
-  for (const [name, x] of [['belt', 170], ['fountain', 263]]) {
+  for (const [name, x] of [
+    ['belt', 170],
+    ['fountain', 263],
+  ]) {
     await page.touchscreen.tap(x, name === 'belt' ? 602 : 588)
     await page.waitForTimeout(1320)
     await page.screenshot({ path: 'artifacts/mobile-' + name + '.jpg' })
@@ -50,10 +56,14 @@ try {
   const cues = await page.evaluate((zero) => window.greetings.map((t) => (t - zero) / 1000), zero)
   console.log('Recording cues in seconds', cues)
   assert.equal(cues.length, 3)
-  for (const [i, target] of [4.92, 21.4, 30.4].entries()) {
+  for (const [i, target] of [4.92, 21.4, 34.2].entries()) {
     assert.ok(Math.abs(cues[i] - target) < 1.5)
   }
   await page.screenshot({ path: 'artifacts/mobile-finale.jpg' })
+  await page.waitForFunction(() => window.finished.length === 3, null, { timeout: 16000 })
+  const lengths = await page.evaluate(() => window.finished)
+  console.log('Full playback durations', lengths)
+  assert.ok(lengths.every((seconds) => seconds > 12.56))
   await page.getByText('PUMILI NG IBA').click()
   for (const [w, h] of [
     [1024, 1024],

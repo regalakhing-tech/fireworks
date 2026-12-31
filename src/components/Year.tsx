@@ -25,26 +25,29 @@ function outline(points: number[], offset: number) {
   path.closePath()
   return path
 }
-function ArmoredYear() {
+function ArmoredYear({ last = false }: { last?: boolean }) {
   const mat = useRef<T.ShaderMaterial>(null!)
   const geometry = useMemo(() => {
     const ring = outline(zero, 86)
     ring.holes.push(outline(cutout, 86))
-    return new T.ExtrudeGeometry([outline(two, 0), ring, outline(two, 172), outline(seven, 258)], {
+    const shapes = last
+      ? [outline(seven, 0)]
+      : [outline(two, 0), ring, outline(two, 172), outline(seven, 258)]
+    return new T.ExtrudeGeometry(shapes, {
       depth: 0.15,
       bevelEnabled: true,
       bevelSize: 0.031,
       bevelThickness: 0.032,
       bevelSegments: 3,
-    })
-  }, [])
+    }).center()
+  }, [last])
   useEffect(() => () => geometry.dispose(), [geometry])
   useFrame(() => {
     mat.current.uniforms.time.value = state.idle
   })
   return (
     <>
-      <Glow at={[0, 0, -0.32]} size={6.2} color="#00ff6a" alpha={0.57} />
+      <Glow at={[0, 0, -0.32]} size={last ? 2.15 : 6.2} color="#00ff6a" alpha={0.57} />
       <mesh geometry={geometry}>
         <shaderMaterial
           ref={mat}
@@ -79,33 +82,27 @@ function ArmoredYear() {
     </>
   )
 }
-export default function Year({ selected }: { selected: number }) {
-  const claude = selected === 1,
-    bbm = selected === 0
+
+function Numerals({ digits, bbm = false, size }: { digits: string; bbm?: boolean; size: number }) {
   return (
-    <group position-y={-0.23}>
-      {selected === 2 ? (
-        <ArmoredYear />
-      ) : (
-        <>
-          <Center>
-            <Text3D
-              key={selected}
-              font={claude ? '/textures/serif.json' : '/textures/title.json'}
-              size={claude ? 1.58 : 1.48}
-              height={0.18}
-              bevelEnabled
-              bevelThickness={0.028}
-              bevelSize={0.018}
-              bevelSegments={3}
-            >
-              2027
-              {bbm ? (
-                <>
-                  <shaderMaterial
-                    attach="material-0"
-                    vertexShader={`varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`}
-                    fragmentShader={`varying vec2 p; void main(){
+    <Center>
+      <Text3D
+        key={digits}
+        font={!bbm ? '/textures/serif.json' : '/textures/title.json'}
+        size={size}
+        height={0.18}
+        bevelEnabled
+        bevelThickness={0.028}
+        bevelSize={0.018}
+        bevelSegments={3}
+      >
+        {digits}
+        {bbm ? (
+          <>
+            <shaderMaterial
+              attach="material-0"
+              vertexShader={`varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`}
+              fragmentShader={`varying vec2 p; void main(){
     float h=p.y+.05*p.x;
     vec3 color=mix(vec3(.52,.006,.022),vec3(1.,.076,.056),smoothstep(0.,.9,h));
     color=mix(color,mix(vec3(.007,.09,.9),vec3(.08,.45,1.32),smoothstep(.9,1.68,h)),step(.9,h));
@@ -113,37 +110,58 @@ export default function Year({ selected }: { selected: number }) {
     gl_FragColor=vec4(color,1.);
     #include <colorspace_fragment>
     }`}
-                  />
-                  <meshStandardMaterial
-                    attach="material-1"
-                    emissive="#ff9a16"
-                    color="#ffcc49"
-                    metalness={0.68}
-                  />
-                </>
-              ) : (
-                <meshStandardMaterial
-                  color={claude ? '#ff935d' : '#ffc647'}
-                  emissive={claude ? '#e96133' : '#ff940e'}
-                  metalness={0.34}
-                  roughness={0.23}
-                />
-              )}
-            </Text3D>
-          </Center>
-          {bbm &&
-            [-1, 1].map((i) => (
-              <group key={i} position={[2.73 * i, 0, 0]} scale={0.21}>
-                {Array.from({ length: 8 }, (_, j) => (
-                  <mesh key={j} rotation-z={(j * Math.PI) / 8}>
-                    <boxGeometry args={[0.12, j % 2 ? 1.47 : 2.52, 0.11]} />
-                    <meshBasicMaterial color="#ffdc66" />
-                  </mesh>
-                ))}
-              </group>
-            ))}
-        </>
+            />
+            <meshStandardMaterial
+              attach="material-1"
+              emissive="#ff9a16"
+              color="#ffcc49"
+              metalness={0.68}
+            />
+          </>
+        ) : (
+          <meshStandardMaterial color="#ff935d" emissive="#e96133" metalness={0.34} roughness={0.23} />
+        )}
+      </Text3D>
+    </Center>
+  )
+}
+function CombinedYear() {
+  return (
+    <>
+      <group position-x={-1.965}>
+        <Numerals digits="2" bbm size={1.54} />
+      </group>
+      <group position-x={-0.08}>
+        <Numerals digits="02" size={1.82} />
+      </group>
+      <group position-x={1.91} scale={0.883}>
+        <ArmoredYear last />
+      </group>
+    </>
+  )
+}
+export default function Year({ selected }: { selected: number }) {
+  const bbm = selected === 0
+  return (
+    <group position-y={-0.23}>
+      {selected === 3 ? (
+        <CombinedYear />
+      ) : selected === 2 ? (
+        <ArmoredYear />
+      ) : (
+        <Numerals digits="2027" bbm={bbm} size={bbm ? 1.48 : 1.58} />
       )}
+      {bbm &&
+        [-1, 1].map((i) => (
+          <group key={i} position={[2.73 * i, 0, 0]} scale={0.21}>
+            {Array.from({ length: 8 }, (_, j) => (
+              <mesh key={j} rotation-z={(j * Math.PI) / 8}>
+                <boxGeometry args={[0.12, j % 2 ? 1.47 : 2.52, 0.11]} />
+                <meshBasicMaterial color="#ffdc66" />
+              </mesh>
+            ))}
+          </group>
+        ))}
     </group>
   )
 }
