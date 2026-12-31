@@ -1,4 +1,34 @@
 import { state } from './config/fireworks'
+import { fountainSeconds, pops } from './config/street'
+
+let recording: AudioBuffer | undefined
+let loading = false
+function prepareClip(ctx: AudioContext) {
+  if (recording || loading) return
+  loading = true
+  fetch('/paputok.mp3')
+    .then((r) => r.arrayBuffer())
+    .then((bytes) => ctx.decodeAudioData(bytes))
+    .then((buffer) => {
+      recording = buffer
+    })
+    .catch(() => {
+      loading = false
+    }) // Live effects still work offline.
+}
+
+function playClip(duration: number, volume: number) {
+  if (!audio || !recording || muted) return
+  const src = audio.createBufferSource()
+  const level = audio.createGain()
+  src.buffer = recording
+  const t = audio.currentTime
+  src.connect(level).connect(master)
+  level.gain.setValueAtTime(volume, t)
+  level.gain.setValueAtTime(volume, t + duration - 0.25)
+  level.gain.linearRampToValueAtTime(0, t + duration)
+  schedule(src, t, duration)
+}
 
 const playing = new Set<AudioScheduledSourceNode>()
 function schedule(source: AudioScheduledSourceNode, start: number, duration: number) {
@@ -78,6 +108,7 @@ export function unlock(mute = muted) {
     }, 3100)
   }
   if (!paused) audio.resume()
+  prepareClip(audio)
   master.gain.value = muted ? 0 : 0.65
   sound(810, 468, 0.117, 0.097, 'triangle')
 }
@@ -142,15 +173,26 @@ export function playSide(side: number) {
   state.side = side
   state.sideStart = performance.now() / 1000
   if (side === 1) {
-    fuse(2.24)
-    whistle(0.19, 0.77)
-  } else fuse(0.29)
-  for (let j = 0; j < 20; j++) {
-    const delay = 0.22 + (1.87 * j) / 19
-    sound(6200, 410, 0.114, side ? 0.09 : 0.41, 'noise', delay)
-    if (!side) sound(250 + Math.random() * 185, 64, 0.145, 0.25, 'triangle', delay)
+    fuse(fountainSeconds)
+    whistle(0.21, 0.72)
+    whistle(2.66, 1.13)
+    for (let j = 0; j < 32; j++) {
+      const delay = 0.31 + j * 0.134 + Math.random() * 0.09
+      sound(8400, 1600, 0.24, 0.08 + Math.random() * 0.1, 'noise', delay)
+    }
+    sound(7400, 310, 1.12, 0.29, 'noise', fountainSeconds - 0.32)
+    return
   }
-  sound(2350, 70, 0.72, 0.48, 'noise', 2.13)
+  fuse(0.42)
+  for (const { time } of pops) {
+    const strength = 0.52 + Math.random() * 0.45
+    sound(10300, 370, 0.135, strength, 'noise', time)
+    sound(250 + Math.random() * 190, 51, 0.167, 0.35 * strength, 'triangle', time)
+    sound(2400, 284, 0.22, 0.13 * strength, 'noise', time + 0.108)
+  }
+  const last = pops[pops.length - 1].time
+  sound(104, 34, 0.96, 0.58, 'sine', last)
+  sound(4350, 70, 1.31, 0.67, 'noise', last)
 }
 export function distantBurst(id: number) {
   if (!audio || muted || paused || document.hidden) return
@@ -160,7 +202,13 @@ export function distantBurst(id: number) {
   for (let j = 0; j < 6; j++) sound(4500, 1320, 0.093, gain * 0.28, 'noise', 0.31 + j * 0.065)
 }
 export function cue(t: number) {
+  if (t === 30.4) {
+    // The final spoken greeting lands as the year finishes rotating into view.
+    playClip(7, 1.03)
+    return
+  }
   if (t === 4.92) {
+    playClip(3.58, 0.52)
     fuse(4.08)
     return
   }
@@ -199,6 +247,7 @@ export function cue(t: number) {
   } else if (t < 26 || t >= 33) {
     const k = t === 21.4 ? 1 : 0.36
     if (t === 21.4) {
+      playClip(3.66, 0.82)
       sound(8800, 103, 0.174, 0.85, 'noise')
       sound(141, 45, 0.83, 0.49, 'triangle', 0.077)
       sound(405, 78, 1.59, 0.34, 'noise', 0.83)

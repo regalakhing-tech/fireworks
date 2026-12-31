@@ -12,6 +12,17 @@ try {
     isMobile: true,
   })
   const errors = []
+  await page.addInitScript(() => {
+    window.greetings = []
+    const prototype = AudioBufferSourceNode.prototype
+    const start = prototype.start
+    prototype.start = function (...args) {
+      if (Math.abs(this.buffer?.duration - 7) < 0.1) {
+        window.greetings.push(performance.now())
+      }
+      return start.apply(this, args)
+    }
+  })
   page.on('pageerror', (e) => errors.push(e))
   page.on('console', (m) => {
     if (m.type() === 'error' || m.text().includes('INVALID_')) errors.push(m.text())
@@ -21,15 +32,27 @@ try {
   await page.waitForSelector('.tracker')
   await page.waitForTimeout(950)
   await page.screenshot({ path: 'artifacts/mobile-start.jpg' })
+  for (const [name, x] of [['belt', 170], ['fountain', 263]]) {
+    await page.touchscreen.tap(x, name === 'belt' ? 602 : 588)
+    await page.waitForTimeout(1320)
+    await page.screenshot({ path: 'artifacts/mobile-' + name + '.jpg' })
+  }
   await page.touchscreen.tap(310, 442)
   await page.getByText('SINDIHAN NA!', { exact: false }).click()
   const start = Date.now()
+  const zero = await page.evaluate(() => performance.now())
   for (const n of [3, 2, 1]) {
     await page.getByText(String(n), { exact: true }).waitFor({ timeout: 15000 })
     console.log(n, (Date.now() - start) / 1000)
   }
   await page.getByText('PAPUTOK ULIT!', { exact: false }).waitFor({ timeout: 66000 })
   console.log('Mobile real-time Dr Broom launch completed in', (Date.now() - start) / 1000, 's')
+  const cues = await page.evaluate((zero) => window.greetings.map((t) => (t - zero) / 1000), zero)
+  console.log('Recording cues in seconds', cues)
+  assert.equal(cues.length, 3)
+  for (const [i, target] of [4.92, 21.4, 30.4].entries()) {
+    assert.ok(Math.abs(cues[i] - target) < 1.5)
+  }
   await page.screenshot({ path: 'artifacts/mobile-finale.jpg' })
   await page.getByText('PUMILI NG IBA').click()
   for (const [w, h] of [

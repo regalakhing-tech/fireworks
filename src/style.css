@@ -179,6 +179,10 @@ body[data-mode='end'] .vignette {
   gap: 16px;
 }
 .side-actions .minor {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
   font-weight: 600;
   color: #fff1da;
   text-shadow: 0 2px 5px black;
@@ -186,8 +190,63 @@ body[data-mode='end'] .vignette {
   background: #090e25c7;
   border: 1px solid #ffdaaa6b;
   border-radius: 28px;
-  padding: 11px 19px;
+  padding: 4px 17px 4px 4px;
   font-size: 15px;
+}
+.minor img {
+  width: 2.35em;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 1px solid #ffcf80a8;
+  border-radius: 50%;
+}
+.minor:last-child img {
+  object-position: 50% 100%;
+}
+.photos {
+  margin: auto;
+  width: min(94vw, 620px);
+  border-radius: 18px;
+  background: #0d1229;
+  padding: 18px;
+  border: 1px solid #ffffff4a;
+  color: #fff4db;
+}
+.photos::backdrop {
+  background: #010517db;
+}
+.photos form,
+.photos > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.photos form {
+  font-size: 21px;
+  font-weight: 750;
+  margin-bottom: 16px;
+}
+.photos figure {
+  width: 48%;
+  font-size: 12px;
+  color: #dcddef;
+}
+.photos img {
+  width: 100%;
+  height: min(42vw, 44vh, 268px);
+  object-fit: contain;
+  background: #050714;
+  border-radius: 10px;
+}
+.photos figcaption {
+  font-size: clamp(14px, 3.8vw, 19px);
+  font-weight: 700;
+  color: #ffce65;
+  margin: 9px 0 3px;
+}
+.photos a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .side-actions .minor:last-child {
   justify-self: start;
@@ -200,13 +259,15 @@ body[data-mode='end'] .vignette {
     gap: 6px;
   }
   .side-actions .minor {
-    padding: 8px 10px;
+    padding: 3px 10px 3px 3px;
+    gap: 5px;
     font-size: 12px;
   }
 }
 @media (max-width: 525px) {
   .side-actions {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: auto auto;
+    justify-content: center;
     gap: 8px;
   }
   .side-actions .launch-all {
@@ -214,9 +275,6 @@ body[data-mode='end'] .vignette {
     grid-column: 1/-1;
     justify-self: center;
     padding: 10px 18px;
-  }
-  .side-actions .minor {
-    padding: 6px 13px;
   }
   footer:has(.side-actions) {
     bottom: max(1.6%, env(safe-area-inset-bottom));

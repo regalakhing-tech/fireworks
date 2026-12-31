@@ -1,96 +1,180 @@
 import * as T from 'three'
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
-import { layout, random, state } from '../config/fireworks'
+import { layout, random, state, ease, mix } from '../config/fireworks'
+import { pops, fountainSeconds } from '../config/street'
+import { coneX, FirecrackerBelt, FountainCone, tip } from '../components/StreetModels'
+import { halo } from '../components/materials'
 import { Glow } from './Sparks'
-import { playSide } from '../audio'
 
-const count = 20
+// Generate a short trail per ember. The shader animates the entire spray in one draw.
+const trail = 6
+const count = 2520
+function particles() {
+  const rng = random(442)
+  const seed = [],
+    origin = []
+  for (let i = 0; i < count; i++) {
+    const p = pops[i % pops.length]
+    const a = rng(),
+      v = rng(),
+      hue = rng(),
+      t = rng()
+    for (let j = 0; j < trail; j++) {
+      seed.push(a, v, hue, j / trail)
+      origin.push(p.x, p.time, p.z, t)
+    }
+  }
+  return [new Float32Array(seed), new Float32Array(origin)]
+}
+const vertex = `
+attribute vec4 origin;
+attribute vec4 seed;
+uniform float elapsed, fountain, density;
+varying vec4 tint;
+void main(){
+  float tail=seed.w;
+  float born=mix(origin.y, .22+origin.w*(${fountainSeconds}-.22),fountain);
+  float age=elapsed-born-tail*.032;
+  float angle=seed.x*6.283;
+  float speed=.42+.58*seed.y;
+  float width=mix(.97,.15+.42*seed.z,fountain)*speed;
+  float plume=1.+.12*sin(born*9.)+.10*cos(born*4.);
+  float vertical=mix(.55+1.65*seed.z,3.74*plume,fountain)*speed;
+  vec3 p=mix(vec3(origin.x,.042,origin.z),vec3(${coneX},${tip},0.),fountain);
+  p+=vec3(cos(angle)*width,vertical,sin(angle)*width)*age;
+  p.y-=3.7*age*age;
+  float life=mix(.52,1.18,fountain);
+  float lit=step(0.,age)*step(.004,p.y)*(1.-smoothstep(.15,life,age));
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+  gl_PointSize=clamp(density*(1.8+2.5*seed.y)*(1.-tail*.64),1.,7.);
+  vec3 gold=mix(vec3(1.,.25,.02),vec3(1.,.88,.48),seed.z);
+  vec3 color=mix(gold,vec3(.58,.85,1.),fountain*smoothstep(.83,.92,seed.z));
+  color=mix(color,vec3(1.,.98,.88),max(0.,1.-age*4.));
+  tint=vec4(color,lit*(1.-tail)*(.82+.18*sin(65.*age+angle)));
+  if(lit<=0.) gl_Position=vec4(2.,2.,2.,1.);
+}`
+const fragment = `
+varying vec4 tint;
+void main(){
+ float d=length(gl_PointCoord-.5);
+ gl_FragColor=vec4(tint.rgb,tint.a*(1.-smoothstep(.10,.5,d)));
+}`
+function Smoke() {
+  const clouds = useRef<T.Group>(null!)
+  useFrame(() => {
+    const elapsed = performance.now() * 0.001 - state.sideStart
+    clouds.current.visible = elapsed < 6.5 && state.t < 0
+    if (!clouds.current.visible) return
+    const belt = state.side === 0
+    clouds.current.children.forEach((obj, i) => {
+      const p = pops[i * 3]
+      const a = elapsed - (belt ? p.time : 0.28 + i * 0.34)
+      obj.visible = a > 0 && a < 1.68
+      if (!obj.visible) return
+      obj.position.set(
+        (belt ? p.x : coneX) + 0.16 * a * Math.sin(i * 13),
+        (belt ? 0.08 : tip) + a * 0.39,
+        -0.08,
+      )
+      obj.scale.setScalar(0.25 + a * 0.56)
+      ;(obj as T.Sprite).material.opacity = 0.24 * ease(a * 6) * (1 - ease(a / 1.68))
+    })
+  })
+  return (
+    <group ref={clouds}>
+      {Array.from({ length: 14 }, (_, i) => (
+        <sprite key={i}>
+          <spriteMaterial transparent depthWrite={false} map={halo} color="#c8c4df" />
+        </sprite>
+      ))}
+    </group>
+  )
+}
 export default function StreetFireworks() {
-  const strip = useRef<T.InstancedMesh>(null!),
-    root = useRef<T.Group>(null!),
+  const root = useRef<T.Group>(null!),
     flash = useRef<T.Group>(null!),
+    reflection = useRef<T.Mesh>(null!),
     sparks = useRef<T.Points>(null!)
-  const obj = useMemo(() => new T.Object3D(), [])
-  const data = useMemo(() => {
-    const rand = random(442)
-    return new Float32Array(Array.from({ length: 880 * 3 }, rand))
-  }, [])
-  useFrame(({ size }) => {
-    const { w, narrow, h } = layout(size.width / size.height)
+  const [seed, origin] = useMemo(particles, [])
+  const uniforms = useMemo(
+    () => ({ elapsed: { value: 10 }, fountain: { value: 0 }, density: { value: 1 } }),
+    [],
+  )
+  useFrame(({ size, gl }) => {
     root.current.visible = state.t < 0 && state.selected === -1
     if (!root.current.visible) return
-    const elapsed = performance.now() / 1000 - state.sideStart
+    const { w, h, narrow } = layout(size.width / size.height)
+    const k = narrow ? 0.683 : 0.818
+    root.current.position.set(0, 0.005, 11 * (1 - k))
+    root.current.scale.setScalar(k * Math.min(w * 0.4, h * 0.49))
+    const t = performance.now() * 0.001 - state.sideStart
     const belt = state.side === 0
-    const z = narrow ? 5.23 : 1.76
-    const k = (11 - z) / 11
-    root.current.position.set(0, 0.064, z)
-    root.current.scale.setScalar(k * Math.min(w * 0.236, h * 0.37))
-    strip.current.visible = belt || elapsed > 3
-    for (let i = 0; i < count; i++) {
-      const u = i / (count - 1)
-      const lit = elapsed < 2.7 && elapsed > 0.22 + u * 1.87 && belt
-      obj.position.set(u - 0.5, 0.007, Math.sin(u * 5) * 0.055 + (i % 2 ? 0.057 : -0.057))
-      obj.rotation.set(1.57, i % 2 ? 0.41 : -0.41, 0)
-      obj.scale.setScalar(lit ? 0 : 1)
-      obj.updateMatrix()
-      strip.current.setMatrixAt(i, obj.matrix)
+    const active = t < (belt ? 3.92 : 6.12)
+    sparks.current.visible = active
+    flash.current.visible = reflection.current.visible = t < (belt ? 3.51 : fountainSeconds + 0.2)
+    if (!active) return
+    sparks.current.geometry.setDrawRange(
+      0,
+      trail * (state.reduced ? 420 : state.lowPower ? 1260 : count),
+    )
+    const live = (sparks.current.material as T.ShaderMaterial).uniforms
+    live.elapsed.value = t
+    live.fountain.value = belt ? 0 : 1
+    live.density.value = gl.getPixelRatio() * Math.min(1.36, Math.max(1.08, size.height / 710))
+    let x = coneX,
+      z = 0,
+      y = tip
+    let power =
+      (0.62 + 0.09 * Math.sin(t * 55)) * ease(t / 0.27) * (1 - ease((t - fountainSeconds + 0.09) * 4))
+    if (belt) {
+      let i = 0
+      while (i < pops.length - 1 && pops[i + 1].time <= t) i++
+      const p = pops[i]
+      x = mix(-0.69, p.x, ease(t / 0.4))
+      z = p.z
+      y = 0.046
+      const last = i === pops.length - 1
+      power = t < p.time ? 0.16 : 0.26 + (last ? 1.39 : 0.49) * Math.exp(-(t - p.time) * 19)
+      if (last) power *= 1 - ease((t - p.time) * 3)
     }
-    strip.current.instanceMatrix.needsUpdate = true
-    sparks.current.visible = elapsed < 3.2
-    flash.current.visible = elapsed < 2.3
-    flash.current.position.x = belt ? Math.min(1, Math.max(0, (elapsed - 0.22) / 1.87)) - 0.5 : 0
-    flash.current.scale.setScalar((state.reduced ? 0.22 : 0.53) + 0.16 * Math.sin(elapsed * 45))
-    const mat = sparks.current.material as T.ShaderMaterial
-    mat.uniforms.elapsed.value = elapsed
-    mat.uniforms.belt.value = belt ? 1 : 0
+    flash.current.position.set(x, y, z)
+    flash.current.scale.setScalar(power * (state.reduced ? 0.43 : 1))
+    reflection.current.position.set(x, 0.007, z + 0.16)
+    ;(reflection.current.material as T.MeshBasicMaterial).opacity = power * 0.81
   })
   return (
     <group ref={root}>
-      <instancedMesh ref={strip} args={[undefined, undefined, count]} frustumCulled={false}>
-        <cylinderGeometry args={[0.027, 0.027, 0.148, 10]} />
-        <shaderMaterial
-          vertexShader={`varying vec2 tex;void main(){tex=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`}
-          fragmentShader={`varying vec2 tex;void main(){float b=abs(tex.y-.5);vec3 c=b>.36||b<.045?vec3(1.,.6,.06):vec3(.99,.026,.014);gl_FragColor=vec4(c*(.67+.31*cos(6.28*tex.x)),1.);
- #include <colorspace_fragment>
- }`}
+      <FirecrackerBelt />
+      <FountainCone />
+      <Smoke />
+      <mesh ref={reflection} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[0.71, 1.49]} />
+        <meshBasicMaterial
+          transparent
+          map={halo}
+          color="#ff7417"
+          blending={T.AdditiveBlending}
+          depthWrite={false}
         />
-      </instancedMesh>
-      <mesh
-        onClick={(e) => {
-          e.stopPropagation()
-          playSide(0)
-        }}
-      >
-        <boxGeometry args={[1.1, 0.13, 0.33]} />
-        <meshBasicMaterial visible={false} />
       </mesh>
       <group ref={flash}>
-        <Glow at={[0, 0.01, 0.03]} color="#ff7b12" size={1.33} />
-        <Glow at={[0, 0.02, 0.04]} color="#fffcd2" size={0.49} />
+        <Glow at={[0, 0, 0]} size={1.26} color="#ff640a" />
+        <Glow at={[0, 0.024, 0.01]} size={0.44} color="#fff3a0" />
+        <Glow at={[0, 0.024, 0.02]} size={0.18} color="#ffffff" />
       </group>
       <points ref={sparks} frustumCulled={false}>
         <bufferGeometry>
-          <bufferAttribute attach="attributes-position" args={[data, 3]} />
+          <bufferAttribute attach="attributes-seed" args={[seed, 4]} />
+          <bufferAttribute attach="attributes-origin" args={[origin, 4]} />
         </bufferGeometry>
         <shaderMaterial
           transparent
           depthWrite={false}
           blending={T.AdditiveBlending}
-          uniforms={{ elapsed: { value: 10 }, belt: { value: 1 } }}
-          vertexShader={`uniform float elapsed;uniform float belt;varying vec4 tint;
- void main(){
- float slot=floor(position.x*20.)/19.;
- float a=elapsed-.22-1.87*slot;
- float angle=position.y*6.283;
- float speed=.22+position.z;
- float dx=cos(angle)*a*speed*.61;
- vec3 p=vec3(dx+belt*(slot-.5),a*(1.87-belt*.72)*speed-1.86*a*a,sin(angle)*speed*a);
- gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
- gl_PointSize=2.2+2.1*position.z;
- tint=vec4(mix(vec3(1.,.17,.015),vec3(1.,.94,.43),position.y),float(a>=0.&&p.y>0.)*(1.-smoothstep(.08,.92,a)));
- }`}
-          fragmentShader={`varying vec4 tint;void main(){gl_FragColor=vec4(tint.rgb,tint.a*(1.-smoothstep(0.,.5,length(gl_PointCoord-.5))));}`}
+          uniforms={uniforms}
+          vertexShader={vertex}
+          fragmentShader={fragment}
         />
       </points>
     </group>

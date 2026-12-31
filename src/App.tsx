@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Maximize, Minimize, Volume2, VolumeX, Rocket, Orbit, Pause, Play, X, Check } from 'lucide-react'
+import {
+  Maximize,
+  Minimize,
+  Volume2,
+  VolumeX,
+  Rocket,
+  Orbit,
+  Pause,
+  Play,
+  X,
+  Check,
+  Images,
+} from 'lucide-react'
 import { state, rockets } from './config/fireworks'
 import { play } from './animations/masterTimeline'
 import { unlock, pauseAudio, stopEffects, playSide } from './audio'
@@ -53,6 +65,7 @@ export default function App() {
     JSON.parse(sessionStorage.getItem('launched26') || '[]'),
   )
   const tl = useRef<ReturnType<typeof play> | null>(null)
+  const photos = useRef<HTMLDialogElement>(null)
   const initialized = useCallback(() => setReady(true), [])
   const mark = (i: number) => {
     state.hover = i
@@ -60,6 +73,10 @@ export default function App() {
   }
   function choose(i: number) {
     if (mode !== 'choose') return
+    if (state.sideStart > 0) {
+      stopEffects()
+      state.sideStart = -100
+    }
     unlock()
     state.selected = i
     select(i)
@@ -104,6 +121,7 @@ export default function App() {
     state.reduced = small
     const sync = () => setFull(!!document.fullscreenElement)
     function key(e: KeyboardEvent) {
+      if (photos.current?.open) return
       if (e.key === 'Escape') {
         reset()
         return
@@ -161,6 +179,15 @@ export default function App() {
             </div>
           )}
           <div className="controls flex gap-2">
+            {mode === 'choose' && (
+              <button
+                title="Mga larawan ng paputok"
+                aria-label="Firework photos"
+                onClick={() => photos.current?.showModal()}
+              >
+                <Images />
+              </button>
+            )}
             {mode === 'play' && (
               <>
                 <button aria-label="Return to selection" title="Return to selection" onClick={reset}>
@@ -206,6 +233,61 @@ export default function App() {
           {mode === 'choose' && (
             <>
               <Title />
+              <dialog ref={photos} className="photos" aria-label="Mga larawan ng paputok">
+                <form method="dialog">
+                  <h2>Mga paputok</h2>
+                  <button aria-label="Close photos">
+                    <X />
+                  </button>
+                </form>
+                <div>
+                  <figure>
+                    <img src="/textures/sinturon.webp" alt="A curved strip of red firecrackers" />
+                    <figcaption>Sinturon ni Hudas</figcaption>
+                    <a
+                      href="https://commons.wikimedia.org/wiki/File:Firecracker_roll.jpeg"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Firecracker roll · Zoravar
+                    </a>
+                    <p>
+                      Cropped ·{' '}
+                      <a
+                        href="https://creativecommons.org/licenses/by-sa/3.0/"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        CC BY-SA 3.0
+                      </a>
+                    </p>
+                  </figure>
+                  <figure>
+                    <img
+                      src="/textures/fountain.webp"
+                      alt="A fountain sending a bright column of sparks into the air"
+                    />
+                    <figcaption>Fountain</figcaption>
+                    <a
+                      href="https://commons.wikimedia.org/wiki/File:Firecracker_Flowerpot.jpg"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Firecracker Flowerpot · Swetha01
+                    </a>
+                    <p>
+                      Resized ·{' '}
+                      <a
+                        href="https://creativecommons.org/licenses/by-sa/4.0/"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        CC BY-SA 4.0
+                      </a>
+                    </p>
+                  </figure>
+                </div>
+              </dialog>
               <div className="sr-only">
                 {rockets.map(({ name }, i) => (
                   <button
@@ -240,12 +322,14 @@ export default function App() {
                     )}
                     <div className="side-actions">
                       <button className="minor" onClick={() => playSide(0)}>
+                        <img src="/textures/sinturon.webp" alt="" />
                         Sinturon ni Hudas
                       </button>
                       <button className="primary launch-all" onClick={() => start(3)}>
                         <Rocket aria-hidden size={19} strokeWidth={2.4} /> SABAY-SABAY NA!
                       </button>
                       <button className="minor" onClick={() => playSide(1)}>
+                        <img src="/textures/fountain.webp" alt="" />
                         Fountain
                       </button>
                     </div>
