@@ -2,7 +2,7 @@ import * as T from 'three'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { state, ease, V } from '../config/fireworks'
-import { pops } from '../config/street'
+import { pops, streetTime, streetDuration } from '../config/street'
 import { paint, star, halo } from './materials'
 import { playSide } from '../audio'
 import { Glow } from '../effects/Sparks'
@@ -26,12 +26,12 @@ export function FirecrackerBelt() {
   const previous = useRef(-1)
   useFrame(() => {
     if (state.t >= 0 || state.selected !== -1) return
-    const t = state.side === 0 ? performance.now() * 0.001 - state.sideStart : 10
-    const elapsed = t > 4.5 ? -2 : t
+    const t = state.side === 0 ? streetTime() : 100
+    const elapsed = t >= streetDuration ? -2 : t
     if (previous.current === elapsed) return
     previous.current = elapsed
     const draw = cord.current.geometry.index!.count
-    const reset = ease((elapsed - 3.74) / 0.54)
+    const reset = ease((elapsed - 19.35) / 0.6)
     const spent = reset ? 0 : pops.filter((p) => elapsed > p.time).length
     const start = Math.floor((draw * spent) / pops.length / 3) * 3
     cord.current.geometry.setDrawRange(start, draw - start)

@@ -1,5 +1,5 @@
 import { state } from './config/fireworks'
-import { fountainSeconds, pops } from './config/street'
+import { beginStreet, drop, fountainSeconds, pops, streetDuration, streetTime } from './config/street'
 
 let recording: AudioBuffer | undefined
 let loading = false
@@ -52,6 +52,10 @@ function schedule(source: AudioScheduledSourceNode, start: number, duration?: nu
   if (duration !== undefined) source.stop(start + duration + 0.01)
 }
 export function stopEffects() {
+  if (state.sideStart >= 0) {
+    state.sideStart = -100
+    syncBeat()
+  }
   recordingEnd = 0
   for (const voice of playing) voice.stop()
   playing.clear()
@@ -74,6 +78,54 @@ let onStreet = true
 let musicBuffer: AudioBuffer | undefined
 let loadingMusic = false
 let loop: { source: AudioBufferSourceNode; level: GainNode } | undefined
+const homeLevel = 0.72
+let dance: AudioBuffer | undefined
+let beat: AudioBufferSourceNode | undefined
+let loadingBeat = false
+function loadBeat(ctx: AudioContext) {
+  if (dance || loadingBeat) return
+  loadingBeat = true
+  fetch('/street-parade.mp3')
+    .then((r) => r.arrayBuffer())
+    .then((data) => ctx.decodeAudioData(data))
+    .then((buffer) => {
+      dance = buffer
+      syncBeat()
+    })
+    .catch(() => {
+      loadingBeat = false
+    })
+}
+function syncBeat() {
+  const ctx = audio
+  if (!ctx) return
+  const t = streetTime()
+  const active = onStreet && musicEnabled && !muted && !document.hidden && t < streetDuration
+  if (!active && beat) {
+    beat.stop()
+    beat = undefined
+  }
+  const now = ctx.currentTime
+  if (loop) {
+    const gain = loop.level.gain
+    gain.cancelScheduledValues(now)
+    gain.setTargetAtTime(active && dance ? 0 : homeLevel, now, 0.09)
+    if (active) gain.setTargetAtTime(homeLevel, now + Math.max(0, 19.45 - t), 0.29)
+  }
+  if (!active || !dance || beat || t >= dance.duration) return
+  const src = ctx.createBufferSource()
+  const gain = ctx.createGain()
+  gain.gain.value = 0.97
+  src.buffer = dance
+  src.connect(gain).connect(master)
+  src.onended = () => {
+    src.disconnect()
+    gain.disconnect()
+    if (beat === src) beat = undefined
+  }
+  src.start(now, t)
+  beat = src
+}
 function syncMusic() {
   const ctx = audio
   if (!ctx) return
@@ -86,6 +138,7 @@ function syncMusic() {
       source.stop(now + 0.45)
       loop = undefined
     }
+    syncBeat()
     return
   }
   if (loop || loadingMusic) return
@@ -111,13 +164,15 @@ function syncMusic() {
   source.loop = true
   source.connect(level).connect(master)
   level.gain.setValueAtTime(0, now)
-  level.gain.linearRampToValueAtTime(0.42, now + 0.65)
+  level.gain.linearRampToValueAtTime(homeLevel, now + 0.65)
   source.onended = () => {
     source.disconnect()
     level.disconnect()
   }
   source.start()
   loop = { source, level }
+  loadBeat(ctx)
+  if (streetTime() < streetDuration) syncBeat()
 }
 export function setStreetMusic(home: boolean, enabled: boolean) {
   onStreet = home
@@ -257,41 +312,48 @@ export function playSide(side: number) {
   if (state.t >= 0 || state.selected !== -1) return
   stopEffects()
   unlock()
+  if (!audio) return
   state.side = side
-  state.sideStart = performance.now() / 1000
-  if (audio && loop) {
-    const now = audio.currentTime
-    const gain = loop.level.gain
-    gain.cancelScheduledValues(now)
-    gain.setTargetAtTime(0.17, now, 0.09)
-    gain.setTargetAtTime(0.42, now + (side ? fountainSeconds : 3.25), 0.35)
+  beginStreet(audio)
+  loadBeat(audio)
+  syncBeat()
+  for (const delay of [2, 4, 6, 8, 10, 12, 14]) {
+    sound(3200, 110, 0.64, 0.34, 'noise', delay)
+    sound(142, 55, 0.5, 0.24, 'sine', delay)
   }
+  // A short attack, low thump and distant echo on the last downbeat.
+  sound(9100, 155, 0.27, 1.24, 'noise', drop)
+  sound(164, 38, 1.9, 0.94, 'sine', drop)
+  sound(920, 46, 2.42, 1.03, 'noise', drop + 0.045)
+  sound(540, 65, 1.89, 0.55, 'noise', drop + 0.38)
+  for (let i = 0; i < 21; i++) sound(6200, 1200, 0.16, 0.14, 'noise', drop + 0.16 + i * 0.062)
   if (side === 1) {
     fuse(fountainSeconds)
     whistle(0.21, 0.72)
-    whistle(2.66, 1.13)
-    for (let j = 0; j < 32; j++) {
-      const delay = 0.31 + j * 0.134 + Math.random() * 0.09
-      sound(8400, 1600, 0.24, 0.08 + Math.random() * 0.1, 'noise', delay)
+    whistle(3.39, 1.13)
+    whistle(11.44, 0.86)
+    whistle(15.17, 1.21)
+    for (let j = 0; j < 36; j++) {
+      const delay = 0.5 + j * 0.5
+      sound(8400, 1600, 0.31, 0.17 + Math.random() * 0.12, 'noise', delay)
     }
     sound(7400, 310, 1.12, 0.29, 'noise', fountainSeconds - 0.32)
     return
   }
-  fuse(0.42)
+  fuse(1)
   for (const { time } of pops) {
-    const strength = 0.52 + Math.random() * 0.45
+    const strength = 0.87 + Math.random() * 0.4
     sound(10300, 370, 0.135, strength, 'noise', time)
-    sound(250 + Math.random() * 190, 51, 0.167, 0.35 * strength, 'triangle', time)
+    sound(250 + Math.random() * 190, 51, 0.28, 0.48 * strength, 'triangle', time)
+    sound(102, 43, 0.42, 0.28, 'sine', time)
     sound(2400, 284, 0.22, 0.13 * strength, 'noise', time + 0.108)
   }
-  const last = pops[pops.length - 1].time
-  sound(104, 34, 0.96, 0.58, 'sine', last)
-  sound(4350, 70, 1.31, 0.67, 'noise', last)
 }
 export function distantBurst(id: number) {
   if (audio?.state !== 'running' || muted || paused || document.hidden) return
-  const gain = state.t < 0 ? 0.245 : 0.18
-  if (state.t < 0) {
+  const performing = streetTime() < streetDuration
+  const gain = performing ? 0.078 : state.t < 0 ? 0.245 : 0.18
+  if (state.t < 0 && !performing) {
     const pitch = 0.8 + Math.random() * 0.5
     sound(5700, 235, 0.18, 0.19 * pitch, 'noise', 0.085)
     sound(132 * pitch, 42, 0.81, 0.14, 'sine', 0.108)

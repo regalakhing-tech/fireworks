@@ -78,7 +78,7 @@ export default function App() {
   }
   function choose(i: number) {
     if (mode !== 'choose') return
-    if (state.sideStart > 0) {
+    if (state.sideStart >= 0) {
       stopEffects()
       state.sideStart = -100
     }

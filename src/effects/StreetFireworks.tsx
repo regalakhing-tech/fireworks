@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { Suspense, useMemo, useRef } from 'react'
 import StreetIcons from './StreetIcons'
 import { layout, random, state, ease, mix } from '../config/fireworks'
-import { pops, fountainSeconds } from '../config/street'
+import { pops, drop, streetTime, streetDuration, fountainSeconds } from '../config/street'
 import { coneX, FirecrackerBelt, FountainCone, tip } from '../components/StreetModels'
 import { halo } from '../components/materials'
 import { Glow } from './Sparks'
@@ -35,12 +35,14 @@ uniform float elapsed, fountain, density;
 varying vec4 tint;
 void main(){
   float tail=seed.w;
-  float born=mix(origin.y, .22+origin.w*(${fountainSeconds}-.22),fountain);
+  float cycle=floor((elapsed-.12-origin.w*3.)/3.);
+  float born=mix(origin.y, .12+origin.w*3.+3.*cycle,fountain);
+  if(fountain>.5 && (cycle<0.||born>${fountainSeconds})) {gl_Position=vec4(2.,2.,2.,1.);return;}
   float age=elapsed-born-tail*.032;
   float angle=seed.x*6.283;
   float speed=.42+.58*seed.y;
   float width=mix(.97,.15+.42*seed.z,fountain)*speed;
-  float plume=1.+.12*sin(born*9.)+.10*cos(born*4.);
+  float plume=(.54+.43*smoothstep(.2,4.,born)+.28*exp(-fract(born*2.)*6.)+.10*cos(born*4.))*(1.-.45*smoothstep(17.,18.7,born));
   float vertical=mix(.55+1.65*seed.z,3.74*plume,fountain)*speed;
   vec3 p=mix(vec3(origin.x,.042,origin.z),vec3(${coneX},${tip},0.),fountain);
   p+=vec3(cos(angle)*width,vertical,sin(angle)*width)*age;
@@ -64,13 +66,13 @@ void main(){
 function Smoke() {
   const clouds = useRef<T.Group>(null!)
   useFrame(() => {
-    const elapsed = performance.now() * 0.001 - state.sideStart
-    clouds.current.visible = elapsed < 6.5 && state.t < 0
+    const elapsed = streetTime()
+    clouds.current.visible = elapsed < streetDuration && state.t < 0
     if (!clouds.current.visible) return
     const belt = state.side === 0
     clouds.current.children.forEach((obj, i) => {
       const p = pops[i * 3]
-      const a = elapsed - (belt ? p.time : 0.28 + i * 0.34)
+      const a = elapsed - (belt ? p.time : 0.28 + i * 1.36)
       obj.visible = a > 0 && a < 1.68
       if (!obj.visible) return
       obj.position.set(
@@ -109,11 +111,11 @@ export default function StreetFireworks() {
     const k = narrow ? 0.683 : 0.818
     root.current.position.set(0, 0.005, 11 * (1 - k))
     root.current.scale.setScalar(k * Math.min(w * 0.4, h * 0.49))
-    const t = performance.now() * 0.001 - state.sideStart
+    const t = streetTime()
     const belt = state.side === 0
-    const active = t < (belt ? 3.92 : 6.12)
+    const active = t < streetDuration
     sparks.current.visible = active
-    flash.current.visible = reflection.current.visible = t < (belt ? 3.51 : fountainSeconds + 0.2)
+    flash.current.visible = reflection.current.visible = t < (belt ? drop + 0.42 : fountainSeconds + 0.2)
     if (!active) return
     sparks.current.geometry.setDrawRange(
       0,
@@ -127,12 +129,14 @@ export default function StreetFireworks() {
       z = 0,
       y = tip
     let power =
-      (0.62 + 0.09 * Math.sin(t * 55)) * ease(t / 0.27) * (1 - ease((t - fountainSeconds + 0.09) * 4))
+      (0.55 + 0.35 * Math.exp(-(t % 0.5) * 12) + 0.07 * Math.sin(t * 55)) *
+      ease(t / 0.27) *
+      (1 - ease((t - fountainSeconds + 0.09) * 4))
     if (belt) {
       let i = 0
       while (i < pops.length - 1 && pops[i + 1].time <= t) i++
       const p = pops[i]
-      x = mix(-0.69, p.x, ease(t / 0.4))
+      x = mix(-0.69, p.x, ease(t))
       z = p.z
       y = 0.046
       const last = i === pops.length - 1
@@ -167,7 +171,7 @@ export default function StreetFireworks() {
         <Glow at={[0, 0.024, 0.01]} size={0.44} color="#fff3a0" />
         <Glow at={[0, 0.024, 0.02]} size={0.18} color="#ffffff" />
       </group>
-      <points ref={sparks} frustumCulled={false}>
+      <points ref={sparks} renderOrder={6} frustumCulled={false}>
         <bufferGeometry>
           <bufferAttribute attach="attributes-seed" args={[seed, 4]} />
           <bufferAttribute attach="attributes-origin" args={[origin, 4]} />

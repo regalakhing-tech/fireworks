@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { useFrame, useLoader } from '@react-three/fiber'
+import { createPortal, useFrame, useLoader, useThree } from '@react-three/fiber'
 import * as T from 'three'
 import { ease, state } from '../config/fireworks'
 import { botPrint, paint } from '../components/materials'
 import { coneX, tip } from '../components/StreetModels'
-import { pops } from '../config/street'
+import StreetStage from './StreetStage'
+import { pops, streetTime, streetDuration } from '../config/street'
 
 const colors = ['#ff9253', '#ffae6c', '#a6ceff', '#3ff1c0', '#60baff', '#ffe195']
 function medallion(i: number, image?: HTMLImageElement) {
@@ -31,6 +32,7 @@ function medallion(i: number, image?: HTMLImageElement) {
   })
 }
 export default function StreetIcons() {
+  const scene = useThree((s) => s.scene)
   const logos = useLoader(
     T.ImageLoader,
     ['claude-color', 'codex-color', 'openai', 'vscode'].map((s) => '/logos/' + s + '.svg'),
@@ -45,17 +47,17 @@ export default function StreetIcons() {
     belt = useRef<T.Sprite>(null!)
   useFrame(({ size }) => {
     if (state.selected !== -1 || state.t >= 0) return
-    const t = performance.now() * 0.001 - state.sideStart
+    const t = streetTime()
     const strip = state.side === 0
     const small = size.width < size.height
-    belt.current.visible = !strip || t < 1.74 || t > 4.08
-    stream.current.visible = t < (strip ? 4.32 : 6.25)
+    belt.current.visible = !strip || t < pops[19].time || t > 19.81
+    stream.current.visible = t < streetDuration
     if (!stream.current.visible) return
     stream.current.children.forEach((child, i) => {
-      const source = pops[(i * 6 + 1) % pops.length]
-      const age = t - (strip ? source.time : 0.31 + i * 0.47)
+      const source = pops[Math.min(i * 4 + 1, pops.length - 1)]
+      const age = strip ? t - source.time : (t - 0.31 - i * 0.5) % 5
       const life = strip ? 1.04 : 1.56
-      child.visible = age > 0 && age < life && (!strip || i < 7) && (!state.reduced || i % 2 === 0)
+      child.visible = age > 0 && age < life && t - age < 18.5 && (!state.reduced || i % 2 === 0)
       if (!child.visible) return
       const u = age / life
       const sprite = child as T.Sprite
@@ -76,6 +78,7 @@ export default function StreetIcons() {
   })
   return (
     <>
+      {createPortal(<StreetStage badges={badges} />, scene)}
       <sprite ref={belt} position={[-0.18, 0.064, 0.142]} scale={0.176}>
         <spriteMaterial map={badges[0]} transparent depthWrite={false} />
       </sprite>
