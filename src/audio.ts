@@ -104,6 +104,7 @@ function syncMusic() {
       })
     return
   }
+  if (ctx.state !== 'running') return
   const source = ctx.createBufferSource()
   const level = ctx.createGain()
   source.buffer = musicBuffer
@@ -156,6 +157,21 @@ function sound(
   amp.connect(master)
   schedule(source, start, time)
 }
+export function startHomeAudio() {
+  unlock(muted, false)
+  // Some browsers suspend Web Audio until a user gesture. Never queue sky
+  // bursts while suspended, or they will all play on the first interaction.
+  function resume() {
+    if (audio && !paused && audio.state !== 'running') {
+      void audio.resume().catch(() => {})
+    }
+  }
+  const gestures = ['pointerdown', 'pointerup', 'click', 'keydown']
+  for (const event of gestures) window.addEventListener(event, resume, true)
+  return () => {
+    for (const event of gestures) window.removeEventListener(event, resume, true)
+  }
+}
 export function unlock(mute = muted, click = true) {
   muted = mute
   if (!audio) {
@@ -166,18 +182,19 @@ export function unlock(mute = muted, click = true) {
     compressor.ratio.value = 6
     master.connect(compressor).connect(audio.destination)
     document.addEventListener('visibilitychange', syncMusic)
+    audio.addEventListener('statechange', syncMusic)
     noise = audio.createBuffer(1, audio.sampleRate * 3, audio.sampleRate)
     const d = noise.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
     setInterval(() => {
-      if (document.hidden || document.body.dataset.mode === 'play') return
+      if (document.hidden || audio?.state !== 'running' || document.body.dataset.mode === 'play') return
       sound(440, 280, 6, 0.05, 'noise')
       for (let j = 0; j < 4; j++) sound(3450, 3780, 0.108, 0.009, 'sine', 0.145 * j)
       if (Math.random() > 0.5) sound(230, 56, 1.75, 0.16, 'noise', 1.2)
     }, 3100)
   }
-  if (!paused) audio.resume()
-  prepareClip(audio)
+  if (!paused && audio.state !== 'running') void audio.resume().catch(() => {})
+  if (click) prepareClip(audio)
   master.gain.value = muted ? 0 : 0.65
   syncMusic()
   if (click) sound(810, 468, 0.117, 0.097, 'triangle')
@@ -272,7 +289,7 @@ export function playSide(side: number) {
   sound(4350, 70, 1.31, 0.67, 'noise', last)
 }
 export function distantBurst(id: number) {
-  if (!audio || muted || paused || document.hidden) return
+  if (audio?.state !== 'running' || muted || paused || document.hidden) return
   const gain = state.t < 0 ? 0.245 : 0.18
   if (state.t < 0) {
     const pitch = 0.8 + Math.random() * 0.5

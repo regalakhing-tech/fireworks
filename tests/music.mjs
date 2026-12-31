@@ -4,8 +4,16 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 
 fs.mkdirSync('artifacts', { recursive: true })
-const server = process.argv[2] ? null : await preview({ preview: { port: 4189 } })
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+const url = process.argv.slice(2).find((arg) => arg.startsWith('http'))
+const server = url ? null : await preview({ preview: { port: 4189 } })
+const blocked = process.argv.includes('--blocked')
+const browser = await chromium.launch({
+  channel: 'chrome',
+  args: [
+    '--enable-unsafe-swiftshader',
+    '--autoplay-policy=' + (blocked ? 'document-user-activation-required' : 'no-user-gesture-required'),
+  ],
+})
 try {
   const page = await browser.newPage({
     viewport: { width: 320, height: 680 },
@@ -29,7 +37,7 @@ try {
       return base.apply(this, args)
     }
   })
-  await page.goto(process.argv[2] || server.resolvedUrls.local[0], { waitUntil: 'domcontentloaded' })
+  await page.goto(url || server.resolvedUrls.local[0], { waitUntil: 'domcontentloaded' })
   const press = (name) => page.getByRole('button', { name, exact: true }).click()
   const check = async (n) => {
     await page.waitForFunction((n) => window.tracks.size === n, n, { timeout: 15000 })
@@ -37,14 +45,17 @@ try {
     assert.equal(await page.evaluate(() => window.tracks.size), n)
   }
   await page.waitForSelector('.tracker')
-  assert.equal(
-    await page.evaluate(() =>
-      performance.getEntriesByType('resource').some((r) => r.name.includes('fiesta')),
-    ),
-    false,
+  await page.waitForFunction(() =>
+    performance.getEntriesByType('resource').some((r) => r.name.includes('fiesta')),
   )
-  await press('Play music')
+  if (blocked) {
+    await check(0)
+    assert.equal(await page.evaluate(() => window.noises), 0)
+    await page.touchscreen.tap(30, 165)
+  }
   await check(1)
+  await page.waitForFunction(() => [...window.tracks][0]?.context.currentTime > 0.4)
+  console.log(blocked ? 'Started on a regular tap' : 'Started automatically without gestures')
   await page.screenshot({ path: 'artifacts/music-phone.jpg' })
   await page.waitForFunction(() => window.noises > 1)
   await press('Fountain by Tibo')
