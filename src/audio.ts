@@ -19,9 +19,14 @@ function prepareClip(ctx: AudioContext) {
 
 let recordingEnd = 0
 let recordingStart = 0
-export function voiceTime() {
+// Only the last greeting includes "Everyone". Follow the same clock as the audio.
+const onsets = [9.57, 9.91, 10.12, 10.43]
+export function greetingWord() {
   if (!audio || !recordingEnd || audio.currentTime >= recordingEnd) return -1
-  return audio.currentTime - recordingStart
+  const t = audio.currentTime - recordingStart
+  if (t >= 11.94) return -1
+  for (let i = onsets.length - 1; i >= 0; i--) if (t >= onsets[i]) return i
+  return -1
 }
 function playRecording(volume: number) {
   if (!audio || !recording) return

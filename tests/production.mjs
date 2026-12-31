@@ -61,6 +61,10 @@ try {
   }
   await page.screenshot({ path: 'artifacts/mobile-finale.jpg' })
   await page.locator('.subtitles .current', { hasText: 'Everyone!' }).waitFor({ timeout: 12000 })
+  const greeting = page.locator('.subtitles')
+  assert.equal(await greeting.locator('.sr-only').textContent(), 'Happy New Year, Everyone!')
+  const bounds = await greeting.boundingBox()
+  assert.ok(bounds.y > 0 && bounds.y + bounds.height < 844 / 2)
   await page.screenshot({ path: 'artifacts/mobile-caption.jpg' })
   await page.waitForFunction(() => window.finished.length === 3, null, { timeout: 16000 })
   const lengths = await page.evaluate(() => window.finished)

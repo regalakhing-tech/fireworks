@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { Text3D, Center } from '@react-three/drei'
 import * as T from 'three'
 import { state, ease } from '../config/fireworks'
+import { greetingWord } from '../audio'
 import { paint, star } from '../components/materials'
 import Year from '../components/Year'
 import Burst from '../effects/FireworkExplosion'
@@ -78,6 +79,7 @@ function caption() {
 export default function Finale({ selected }: { selected: number }) {
   const root = useRef<T.Group>(null!),
     title = useRef<T.Group>(null!),
+    greeting = useRef<T.Group>(null!),
     msg = useRef<T.Mesh>(null!)
   const [word, message] = useMemo(() => [welcome(), caption()], [])
   useEffect(
@@ -91,6 +93,7 @@ export default function Finale({ selected }: { selected: number }) {
   useFrame(({ size }) => {
     const { t, reduced } = state
     root.current.visible = t >= 32.32
+    greeting.current.visible = greetingWord() < 0
     title.current.scale.setScalar(
       ease((t - 32.32) / 1.33) * Math.min(1, Math.max(0.87, (size.width / size.height) * 0.81)),
     )
@@ -116,7 +119,7 @@ export default function Finale({ selected }: { selected: number }) {
         </group>
       ))}
       <group ref={title} position={[0, 1.86, 1.7]}>
-        <group position-y={1.475}>
+        <group ref={greeting} position-y={1.475}>
           <Center>
             <Text3D
               font="/textures/title.json"
