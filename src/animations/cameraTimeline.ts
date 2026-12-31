@@ -119,10 +119,13 @@ export function updateCamera(cam: T.PerspectiveCamera, aspect: number, dt: numbe
       .lerp(V(1.04, 0.81, -0.8), reveal)
       .lerp(V(2.31, 1.82, 1), wide)
       .lerp(V(0, 1.08, 0), galaxy)
-    eye.x += 2.16 * wide * (1 - galaxy)
+    // Center the three portraits before they open, then ease back into the logo orbit.
+    const trio = all ? ease((t - 19.6) / 2.7) * (1 - ease((t - 26) / 4)) : 0
+    look.x = mix(look.x, endPoint.x, trio)
+    eye.x = mix(2.16 * wide * (1 - galaxy), endPoint.x, trio)
     eye
       .sub(look)
-      .multiplyScalar(ratio * (1 + (all ? 0.22 : 0) * (1 - galaxy)))
+      .multiplyScalar(ratio * (1 + (all ? 0.22 : 0) * (1 - galaxy) + 0.15 * trio))
       .add(look)
   }
   matrix.lookAt(eye, look, up)
