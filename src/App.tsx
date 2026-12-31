@@ -11,10 +11,12 @@ import {
   X,
   Check,
   Images,
+  Music2,
+  Music4,
 } from 'lucide-react'
 import { state, rockets } from './config/fireworks'
 import { play } from './animations/masterTimeline'
-import { unlock, pauseAudio, stopEffects, playSide } from './audio'
+import { unlock, pauseAudio, stopEffects, playSide, setStreetMusic } from './audio'
 import Experience from './components/Experience'
 import Subtitles from './components/Subtitles'
 function Title() {
@@ -58,6 +60,7 @@ export default function App() {
     [selected, select] = useState(-1),
     [hover, setHover] = useState(-1),
     [muted, mute] = useState(false),
+    [music, setMusic] = useState<boolean | null>(null),
     [small, reduce] = useState(matchMedia('(prefers-reduced-motion: reduce)').matches),
     [full, setFull] = useState(false),
     [count, setCount] = useState(0),
@@ -74,6 +77,7 @@ export default function App() {
   }
   function choose(i: number) {
     if (mode !== 'choose') return
+    if (music === null) setMusic(true)
     if (state.sideStart > 0) {
       stopEffects()
       state.sideStart = -100
@@ -93,11 +97,14 @@ export default function App() {
     select(-1)
     mark(-1)
     setMode('choose')
+    setStreetMusic(true, music !== false)
     setCount(0)
     pause(false)
   }
   function start(i: number) {
     if (i < 0) return
+    setStreetMusic(false, music !== false)
+    if (music === null) setMusic(true)
     stopEffects()
     unlock()
     mark(-1)
@@ -145,15 +152,38 @@ export default function App() {
     }
   })
   const toggleSound = () => {
+    if (music === null) setMusic(true)
     unlock(!muted)
     mute(!muted)
+  }
+  const toggleMusic = () => {
+    const enabled = !music || muted
+    setMusic(enabled)
+    setStreetMusic(true, enabled)
+    if (enabled) {
+      mute(false)
+      unlock(false)
+    }
+  }
+  function activateStreet(event: React.MouseEvent) {
+    if (
+      mode !== 'choose' ||
+      music !== null ||
+      (event.target as Element).closest('[data-audio], .launch-all')
+    )
+      return
+    setMusic(true)
+    unlock(muted, false)
   }
   const fullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen()
     else document.documentElement.requestFullscreen()
   }
   return (
-    <main className={'fixed inset-0 overflow-hidden ' + (small ? 'reduced' : '')}>
+    <main
+      className={'fixed inset-0 overflow-hidden ' + (small ? 'reduced' : '')}
+      onClickCapture={activateStreet}
+    >
       <div className={'absolute inset-0 ' + (hover >= 0 && mode === 'choose' ? 'cursor-pointer' : '')}>
         <Experience
           selected={selected}
@@ -176,10 +206,22 @@ export default function App() {
               <strong>
                 {launched.length} <span>/</span> 3
               </strong>{' '}
-              Launched
+              <span className="tracker-label">Launched</span>
             </div>
           )}
           <div className="controls flex gap-2">
+            {mode === 'choose' && (
+              <button
+                data-audio
+                title={music && !muted ? 'Turn music off' : 'Play music'}
+                aria-label={music && !muted ? 'Turn music off' : 'Play music'}
+                aria-pressed={!!music && !muted}
+                className={music && !muted ? 'lit' : ''}
+                onClick={toggleMusic}
+              >
+                {music && !muted ? <Music4 /> : <Music2 />}
+              </button>
+            )}
             {mode === 'choose' && (
               <button
                 title="Mga larawan ng paputok"
@@ -204,6 +246,7 @@ export default function App() {
               </>
             )}
             <button
+              data-audio
               onClick={toggleSound}
               title={muted ? 'Unmute' : 'Mute'}
               aria-label={muted ? 'Unmute' : 'Mute'}

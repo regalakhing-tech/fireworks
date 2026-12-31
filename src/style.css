@@ -205,9 +205,17 @@ button:focus-visible {
   margin: 0 6px 0 10px;
   font-weight: 750;
 }
-.tracker span {
+.tracker strong span {
   opacity: 0.6;
   margin: 0 1px;
+}
+@media (max-width: 390px) {
+  .tracker-label {
+    display: none;
+  }
+  .controls {
+    gap: 5px;
+  }
 }
 .title {
   text-align: center;

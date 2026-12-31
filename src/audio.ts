@@ -67,6 +67,62 @@ let audio: AudioContext | undefined,
   master: GainNode,
   noise: AudioBuffer,
   muted = false
+
+// Keep the street loop separate so relighting a fountain only resets the effects.
+let musicEnabled = true
+let onStreet = true
+let musicBuffer: AudioBuffer | undefined
+let loadingMusic = false
+let loop: { source: AudioBufferSourceNode; level: GainNode } | undefined
+function syncMusic() {
+  const ctx = audio
+  if (!ctx) return
+  const now = ctx.currentTime
+  if (!musicEnabled || !onStreet || muted || document.hidden) {
+    if (loop) {
+      const { source, level } = loop
+      level.gain.cancelScheduledValues(now)
+      level.gain.setTargetAtTime(0, now, 0.08)
+      source.stop(now + 0.45)
+      loop = undefined
+    }
+    return
+  }
+  if (loop || loadingMusic) return
+  if (!musicBuffer) {
+    loadingMusic = true
+    fetch('/midnight-fiesta.mp3')
+      .then((r) => r.arrayBuffer())
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => {
+        musicBuffer = buffer
+        loadingMusic = false
+        syncMusic()
+      })
+      .catch(() => {
+        loadingMusic = false
+      })
+    return
+  }
+  const source = ctx.createBufferSource()
+  const level = ctx.createGain()
+  source.buffer = musicBuffer
+  source.loop = true
+  source.connect(level).connect(master)
+  level.gain.setValueAtTime(0, now)
+  level.gain.linearRampToValueAtTime(0.42, now + 0.65)
+  source.onended = () => {
+    source.disconnect()
+    level.disconnect()
+  }
+  source.start()
+  loop = { source, level }
+}
+export function setStreetMusic(home: boolean, enabled: boolean) {
+  onStreet = home
+  musicEnabled = enabled
+  syncMusic()
+}
 function sound(
   hz: number,
   end: number,
@@ -100,7 +156,7 @@ function sound(
   amp.connect(master)
   schedule(source, start, time)
 }
-export function unlock(mute = muted) {
+export function unlock(mute = muted, click = true) {
   muted = mute
   if (!audio) {
     audio = new AudioContext()
@@ -109,6 +165,7 @@ export function unlock(mute = muted) {
     compressor.threshold.value = -11
     compressor.ratio.value = 6
     master.connect(compressor).connect(audio.destination)
+    document.addEventListener('visibilitychange', syncMusic)
     noise = audio.createBuffer(1, audio.sampleRate * 3, audio.sampleRate)
     const d = noise.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
@@ -122,7 +179,8 @@ export function unlock(mute = muted) {
   if (!paused) audio.resume()
   prepareClip(audio)
   master.gain.value = muted ? 0 : 0.65
-  sound(810, 468, 0.117, 0.097, 'triangle')
+  syncMusic()
+  if (click) sound(810, 468, 0.117, 0.097, 'triangle')
 }
 // A bright, continuous fuse hiss with independently timed grains of crackle.
 function fuse(duration: number) {
@@ -184,6 +242,13 @@ export function playSide(side: number) {
   unlock()
   state.side = side
   state.sideStart = performance.now() / 1000
+  if (audio && loop) {
+    const now = audio.currentTime
+    const gain = loop.level.gain
+    gain.cancelScheduledValues(now)
+    gain.setTargetAtTime(0.17, now, 0.09)
+    gain.setTargetAtTime(0.42, now + (side ? fountainSeconds : 3.25), 0.35)
+  }
   if (side === 1) {
     fuse(fountainSeconds)
     whistle(0.21, 0.72)
@@ -208,7 +273,13 @@ export function playSide(side: number) {
 }
 export function distantBurst(id: number) {
   if (!audio || muted || paused || document.hidden) return
-  const gain = state.t < 0 ? 0.115 : 0.18
+  const gain = state.t < 0 ? 0.245 : 0.18
+  if (state.t < 0) {
+    const pitch = 0.8 + Math.random() * 0.5
+    sound(5700, 235, 0.18, 0.19 * pitch, 'noise', 0.085)
+    sound(132 * pitch, 42, 0.81, 0.14, 'sine', 0.108)
+    sound(600, 97, 1.04, 0.1, 'noise', 0.46)
+  }
   sound(670 + id * 110, 63, 1.29, gain, 'noise', 0.11)
   sound(124 + id * 21, 49, 0.56, gain * 0.44, 'sine', 0.105)
   for (let j = 0; j < 6; j++) sound(4500, 1320, 0.093, gain * 0.28, 'noise', 0.31 + j * 0.065)
