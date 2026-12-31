@@ -354,16 +354,16 @@ export default function App() {
                   </div>
                 ) : (
                   <div className="side-actions">
-                    <button className="minor kwitis" onClick={() => playSide(2)}>
+                    <button className="minor" onClick={() => playSide(2)}>
                       <img src="/logos/antigravity-color.svg" alt="" />
                       Kwitis ni Sundar
                     </button>
                     <button className="minor" onClick={() => playSide(0)}>
-                      <img src="/textures/sinturon.webp" alt="" />
+                      <img src="/logos/claude-color.svg" alt="" />
                       Sinturon ni Dario
                     </button>
-                    <button className="minor fountain" onClick={() => playSide(1)}>
-                      <img src="/textures/fountain.webp" alt="" />
+                    <button className="minor" onClick={() => playSide(1)}>
+                      <img src="/logos/codex-color.svg" alt="" />
                       Fountain by Tibo
                     </button>
                   </div>
