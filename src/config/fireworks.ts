@@ -64,9 +64,9 @@ export function layout(aspect: number) {
     s,
     step,
     y: h * (narrow ? 0.147 : 0.288),
-    boyX: narrow ? -w * 0.152 : -Math.min(w * 0.36, 4.85),
+    boyX: narrow ? -w * 0.152 : -Math.min(w * 0.33, 4.85),
     boyZ: narrow ? 6.1 : 0.45,
-    boySize: narrow ? Math.min(0.17, w / 23) : s,
+    boySize: narrow ? Math.min(0.17, w / 23) : Math.min(s, w * 0.076),
   }
 }
 export const lightDevice = innerWidth < 760 || navigator.hardwareConcurrency < 6

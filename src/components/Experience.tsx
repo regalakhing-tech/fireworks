@@ -5,6 +5,7 @@ import { EffectComposer, Bloom } from '@react-three/postprocessing'
 import { layout, lightDevice, state, mix } from '../config/fireworks'
 import { studio } from './materials'
 import FireworkRocket from './FireworkRocket'
+import TapFireworks from '../effects/TapFireworks'
 import NeighborhoodScene from '../scenes/NeighborhoodScene'
 import Launch from '../scenes/LaunchScene'
 import Flight from '../scenes/FlightScene'
@@ -75,6 +76,7 @@ function World({ selected, choose, hover, ready }: Props) {
       <directionalLight position={[3, 4, -4]} intensity={3.52} color="#6da3ff" />
       <directionalLight position={[-4, 2, -5]} intensity={2.65} color="#ff8535" />
       <NeighborhoodScene />
+      <TapFireworks />
       <Launch />
       <Flight />
       <Suspense fallback={null}>

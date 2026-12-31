@@ -501,3 +501,15 @@ export function cue(t: number) {
       ),
     )
 }
+export function tapFirework(burst: boolean) {
+  if (!audio || muted || paused || document.hidden) return
+  if (!burst) {
+    if (audio.state !== 'running') resumeAudio()
+    sound(440, 1730, 0.61, 0.053, 'sine')
+    sound(2900, 7800, 0.49, 0.118, 'noise')
+  } else if (audio.state === 'running') {
+    sound(5700, 152, 0.52, 0.43, 'noise')
+    sound(152, 43, 0.68, 0.29)
+    sound(6400, 730, 0.33, 0.115, 'noise', 0.16)
+  }
+}

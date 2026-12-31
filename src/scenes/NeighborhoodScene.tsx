@@ -7,7 +7,9 @@ import Burst from '../effects/FireworkExplosion'
 import { Sparks, Glow } from '../effects/Sparks'
 import StreetFireworks from '../effects/StreetFireworks'
 import Houses from './Houses'
-import Character, { Bot } from '../components/Character'
+import Character from '../components/Character'
+import FestiveTrees from '../components/FestiveTrees'
+import StreetBots from '../components/StreetBots'
 const shades = [
   ['#ffad40', '#ffe3a1', '#ff772d'],
   ['#ed447d', '#ff99bb', '#ff513e'],
@@ -141,6 +143,7 @@ export default function NeighborhoodScene() {
   return (
     <group ref={root}>
       <Street />
+      <FestiveTrees />
       <StreetFireworks />
       <Houses />
       <Lanterns />
@@ -170,7 +173,7 @@ export default function NeighborhoodScene() {
         <shadowMaterial transparent opacity={0.46} depthWrite={false} />
       </mesh>
       <Character />
-      <Bot />
+      <StreetBots />
       <group ref={station} position={[-3, 0.39, 5.71]} rotation-y={-0.41}>
         <mesh>
           <boxGeometry args={[2.4, 0.75, 0.114]} />
